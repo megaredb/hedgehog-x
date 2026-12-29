@@ -2,61 +2,28 @@ import dns from 'node:dns';
 import { betterAuth } from 'better-auth';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { passkey } from '@better-auth/passkey';
 import { telegram } from 'better-auth-telegram';
 import { getRequestEvent } from '$app/server';
 import { building } from '$app/environment';
 import { db } from '$lib/server/db';
 import { env } from '$env/dynamic/private';
-import { createLogger } from '$lib/logger';
-import { getSubscriptionRecord } from '$lib/server/subscriptions/entitlement';
+import { createLogger } from '$lib/shared/lib/logger';
 import { checkAllSubscriptionSources } from '$lib/server/subscriptions/sources';
 import { grantNewUserSubscription } from '$lib/server/subscriptions/new-user';
 import { telegramUserIdFromClaims } from '$lib/server/telegram-id';
 import { normalizeCookieDomain, normalizeCookiePrefix } from '$lib/server/auth-cookies';
+import { isBlockedUser } from '$lib/server/blocked-gate';
+import { buildPasskeyConfig } from '$lib/server/passkey-config';
+import { APP_NAME } from '$lib/shared/constants';
 
 const log = createLogger('Auth');
 
 // Node's outbound TLS to Telegram occasionally gets ECONNRESET on the first
-// connection (especially through a local proxy). Prefer IPv4 and retry
-// transient transport failures during OAuth code exchange. Do not retry HTTP
-// responses: only thrown network errors.
+// connection (especially through a local proxy). Prefer IPv4. Retries are not
+// installed globally: mutating globalThis.fetch would retry non-idempotent
+// Telegram Bot API calls (sendPhoto/sendMessage) and duplicate notifications.
 dns.setDefaultResultOrder('ipv4first');
-type GlobalWithTelegramRetry = typeof globalThis & {
-	__hedgehogTelegramFetchRetry?: boolean;
-};
-if (!(globalThis as GlobalWithTelegramRetry).__hedgehogTelegramFetchRetry) {
-	const nativeFetch = globalThis.fetch.bind(globalThis);
-	const patchedFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-		const url =
-			typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-		let isTelegramHost = false;
-		try {
-			const hostname = new URL(url).hostname.toLowerCase();
-			isTelegramHost = hostname === 'telegram.org' || hostname.endsWith('.telegram.org');
-		} catch {
-			// Invalid URL; leave isTelegramHost false.
-		}
-		if (!isTelegramHost) return nativeFetch(input, init);
-
-		let lastError: unknown;
-		for (let attempt = 0; attempt < 3; attempt += 1) {
-			try {
-				return await nativeFetch(input instanceof Request ? input.clone() : input, init);
-			} catch (error) {
-				lastError = error;
-				const message = error instanceof Error ? error.message : 'network error';
-				log.warn(`Telegram OAuth request failed (attempt ${attempt + 1}/3): ${message}`);
-				if (attempt < 2) {
-					await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
-				}
-			}
-		}
-		throw lastError;
-	};
-	globalThis.fetch = patchedFetch as typeof fetch;
-	(globalThis as GlobalWithTelegramRetry).__hedgehogTelegramFetchRetry = true;
-}
-
 // Dynamic baseURL configuration based on allowed hosts from environment
 const allowedHosts = env.BETTER_AUTH_ALLOWED_HOSTS
 	? env.BETTER_AUTH_ALLOWED_HOSTS.split(',')
@@ -71,6 +38,13 @@ const baseURL = allowedHosts?.length
 const cookieDomain = normalizeCookieDomain(env.BETTER_AUTH_COOKIE_DOMAIN);
 const rawCookiePrefix = env.BETTER_AUTH_COOKIE_PREFIX?.trim();
 const cookiePrefix = rawCookiePrefix ? normalizeCookiePrefix(rawCookiePrefix) : undefined;
+const passkeyConfig = buildPasskeyConfig({
+	allowedHosts,
+	fallbackUrl: env.BETTER_AUTH_FALLBACK_URL,
+	cookieDomain: env.BETTER_AUTH_COOKIE_DOMAIN,
+	explicitRpId: env.PASSKEY_RP_ID,
+	extraOrigins: env.PASSKEY_ORIGINS
+});
 
 // better-auth requires string provider credentials even when an optional provider
 // is not configured. Empty values keep the provider registered and let better-auth
@@ -157,10 +131,12 @@ export const auth = betterAuth({
 				before: async (session) => {
 					if (building) return;
 					try {
-						const record = await getSubscriptionRecord(session.userId);
-						if (record?.blockedAt) return false;
+						// Always ask the DB (fresh) when creating a session: fail closed
+						// if the blocked gate throws instead of creating the session.
+						if (await isBlockedUser(session.userId, { fresh: true })) return false;
 					} catch (error) {
-						log.warn('Failed to check account block before session create:', error);
+						log.error('Failed to check account block before session create:', error);
+						throw error;
 					}
 				},
 				after: async (session, context) => {
@@ -210,6 +186,11 @@ export const auth = betterAuth({
 		}
 	},
 	plugins: [
+		passkey({
+			rpID: passkeyConfig.rpID,
+			rpName: APP_NAME,
+			origin: passkeyConfig.origins
+		}),
 		telegram({
 			loginWidget: false,
 			botToken: env.TELEGRAM_BOT_TOKEN ?? '',

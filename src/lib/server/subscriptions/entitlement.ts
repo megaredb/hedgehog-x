@@ -1,12 +1,13 @@
 import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { createHash } from 'node:crypto';
 import { db } from '$lib/server/db';
 import {
 	donationLedger,
 	subscriptionEvents,
 	subscriptionSources,
 	subscriptions
-} from '$lib/server/db/schema';
-import { session } from '$lib/server/db/auth.schema';
+} from '$lib/server/db';
+import { session } from '$lib/server/db';
 import {
 	computeManualExpiry,
 	daysFromAmount,
@@ -16,9 +17,9 @@ import {
 	type SubscriptionRecord,
 	type SubscriptionSourceRecord,
 	type SubscriptionSummary
-} from '$lib/subscriptions/domain';
-import { dismissNoticesForUser } from './pricing';
-import { donationLedgerValues } from './ledger';
+} from '$lib/entities/subscription';
+import { dismissNoticesForUser } from '$lib/server/subscriptions/pricing';
+import { donationLedgerValues } from '$lib/server/subscriptions/ledger';
 
 export class SubscriptionError extends Error {}
 
@@ -34,34 +35,94 @@ export interface ManualGrantInput {
 	now?: Date;
 }
 
+/** Column projection shared by single and batch subscription reads. */
+const subscriptionRecordFields = {
+	manualExpiresAt: subscriptions.manualExpiresAt,
+	isLifetime: subscriptions.isLifetime,
+	revokedAt: subscriptions.revokedAt,
+	revokedRemainingMs: subscriptions.revokedRemainingMs,
+	blockedAt: subscriptions.blockedAt,
+	blockedReason: subscriptions.blockedReason,
+	blockedRemainingMs: subscriptions.blockedRemainingMs
+} as const;
+
+const subscriptionSourceFields = {
+	provider: subscriptionSources.provider,
+	externalId: subscriptionSources.externalId,
+	active: subscriptionSources.active,
+	checkedAt: subscriptionSources.checkedAt,
+	lastError: subscriptionSources.lastError
+} as const;
+
+/** Single source of the subscription record shape; batch rows also carry `userId`. */
+function toSubscriptionRecord(row: SubscriptionRecord): SubscriptionRecord {
+	return {
+		manualExpiresAt: row.manualExpiresAt,
+		isLifetime: row.isLifetime,
+		revokedAt: row.revokedAt,
+		revokedRemainingMs: row.revokedRemainingMs,
+		blockedAt: row.blockedAt,
+		blockedReason: row.blockedReason,
+		blockedRemainingMs: row.blockedRemainingMs
+	};
+}
+
+function toSubscriptionSourceRecord(row: SubscriptionSourceRecord): SubscriptionSourceRecord {
+	return {
+		provider: row.provider,
+		externalId: row.externalId,
+		active: row.active,
+		checkedAt: row.checkedAt,
+		lastError: row.lastError
+	};
+}
+
 export async function getSubscriptionRecord(userId: string): Promise<SubscriptionRecord | null> {
 	const [row] = await db
-		.select({
-			manualExpiresAt: subscriptions.manualExpiresAt,
-			isLifetime: subscriptions.isLifetime,
-			revokedAt: subscriptions.revokedAt,
-			revokedRemainingMs: subscriptions.revokedRemainingMs,
-			blockedAt: subscriptions.blockedAt,
-			blockedReason: subscriptions.blockedReason,
-			blockedRemainingMs: subscriptions.blockedRemainingMs
-		})
+		.select(subscriptionRecordFields)
 		.from(subscriptions)
 		.where(eq(subscriptions.userId, userId))
 		.limit(1);
-	return row ?? null;
+	return row ? toSubscriptionRecord(row) : null;
+}
+
+/**
+ * True when the user has ever had a subscription: a subscription record, a linked
+ * Telegram/Discord source, or source activation history. `broadcastCreateAll` must only
+ * be a fallback for users with no subscription history at all.
+ */
+export async function hasSubscriptionHistory(userId: string): Promise<boolean> {
+	const [record, source, sourceEvent] = await Promise.all([
+		db
+			.select({ userId: subscriptions.userId })
+			.from(subscriptions)
+			.where(eq(subscriptions.userId, userId))
+			.limit(1),
+		db
+			.select({ userId: subscriptionSources.userId })
+			.from(subscriptionSources)
+			.where(eq(subscriptionSources.userId, userId))
+			.limit(1),
+		db
+			.select({ id: subscriptionEvents.id })
+			.from(subscriptionEvents)
+			.where(
+				and(
+					eq(subscriptionEvents.userId, userId),
+					inArray(subscriptionEvents.type, ['source_activate', 'source_deactivate'])
+				)
+			)
+			.limit(1)
+	]);
+	return record.length > 0 || source.length > 0 || sourceEvent.length > 0;
 }
 
 export async function getSubscriptionSources(userId: string): Promise<SubscriptionSourceRecord[]> {
-	return db
-		.select({
-			provider: subscriptionSources.provider,
-			externalId: subscriptionSources.externalId,
-			active: subscriptionSources.active,
-			checkedAt: subscriptionSources.checkedAt,
-			lastError: subscriptionSources.lastError
-		})
+	const rows = await db
+		.select(subscriptionSourceFields)
 		.from(subscriptionSources)
 		.where(eq(subscriptionSources.userId, userId));
+	return rows.map(toSubscriptionSourceRecord);
 }
 
 export async function getLastSubscriptionExpiry(userId: string): Promise<Date | null> {
@@ -97,53 +158,26 @@ export async function getSubscriptionSummaries(
 		db
 			.select({
 				userId: subscriptions.userId,
-				manualExpiresAt: subscriptions.manualExpiresAt,
-				isLifetime: subscriptions.isLifetime,
-				revokedAt: subscriptions.revokedAt,
-				revokedRemainingMs: subscriptions.revokedRemainingMs,
-				blockedAt: subscriptions.blockedAt,
-				blockedReason: subscriptions.blockedReason,
-				blockedRemainingMs: subscriptions.blockedRemainingMs
+				...subscriptionRecordFields
 			})
 			.from(subscriptions)
 			.where(inArray(subscriptions.userId, ids)),
 		db
 			.select({
 				userId: subscriptionSources.userId,
-				provider: subscriptionSources.provider,
-				externalId: subscriptionSources.externalId,
-				active: subscriptionSources.active,
-				checkedAt: subscriptionSources.checkedAt,
-				lastError: subscriptionSources.lastError
+				...subscriptionSourceFields
 			})
 			.from(subscriptionSources)
 			.where(inArray(subscriptionSources.userId, ids))
 	]);
 
 	const subscriptionByUser = new Map(
-		subscriptionRows.map((row) => [
-			row.userId,
-			{
-				manualExpiresAt: row.manualExpiresAt,
-				isLifetime: row.isLifetime,
-				revokedAt: row.revokedAt,
-				revokedRemainingMs: row.revokedRemainingMs,
-				blockedAt: row.blockedAt,
-				blockedReason: row.blockedReason,
-				blockedRemainingMs: row.blockedRemainingMs
-			} satisfies SubscriptionRecord
-		])
+		subscriptionRows.map((row) => [row.userId, toSubscriptionRecord(row)] as const)
 	);
 	const sourcesByUser = new Map<string, SubscriptionSourceRecord[]>();
 	for (const row of sourceRows) {
 		const list = sourcesByUser.get(row.userId) ?? [];
-		list.push({
-			provider: row.provider,
-			externalId: row.externalId,
-			active: row.active,
-			checkedAt: row.checkedAt,
-			lastError: row.lastError
-		});
+		list.push(toSubscriptionSourceRecord(row));
 		sourcesByUser.set(row.userId, list);
 	}
 
@@ -180,7 +214,21 @@ function normalizeDays(input: ManualGrantInput, pricePerDay: number): number {
 		if (days < 1) throw new SubscriptionError('Сумма меньше стоимости одного дня');
 		return Math.min(days, MAX_MANUAL_DAYS);
 	}
-	throw new SubscriptionError('Укажите дни, сумму или вечную подписку');
+	throw new SubscriptionError('Укажите дни, сумму или бессрочную подписку');
+}
+
+const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
+
+export function normalizeGrantIdempotencyKey(raw: string | null | undefined): string | null {
+	const trimmed = raw?.trim();
+	if (!trimmed) return null;
+	if (trimmed.length <= MAX_IDEMPOTENCY_KEY_LENGTH) return trimmed;
+	return `sha256:${createHash('sha256').update(trimmed).digest('hex')}`;
+}
+
+/** Ledger keys stay globally unique while the client key is scoped to one user's grant. */
+function manualGrantLedgerKey(userId: string, idempotencyKey: string): string {
+	return `manual-grant:${createHash('sha256').update(`${userId}\u0000${idempotencyKey}`).digest('hex')}`;
 }
 
 export async function grantManual(input: ManualGrantInput) {
@@ -195,7 +243,7 @@ export async function grantManual(input: ManualGrantInput) {
 		}
 		amountRub = Math.min(Math.floor(rawAmount), MAX_MANUAL_AMOUNT_RUB);
 	}
-	const idempotencyKey = input.idempotencyKey?.trim() || null;
+	const idempotencyKey = normalizeGrantIdempotencyKey(input.idempotencyKey);
 
 	const result = await db.transaction(async (tx) => {
 		await tx.insert(subscriptions).values({ userId: input.userId }).onConflictDoNothing();
@@ -207,17 +255,29 @@ export async function grantManual(input: ManualGrantInput) {
 		if (!current) throw new SubscriptionError('Не удалось создать запись подписки');
 
 		if (idempotencyKey) {
-			const [existingLedger] = await tx
-				.select({ amountRub: donationLedger.amountRub })
-				.from(donationLedger)
-				.where(eq(donationLedger.idempotencyKey, idempotencyKey))
+			const [existingGrant] = await tx
+				.select({
+					days: subscriptionEvents.days,
+					amountRub: subscriptionEvents.amountRub,
+					afterExpiresAt: subscriptionEvents.afterExpiresAt,
+					afterLifetime: subscriptionEvents.afterLifetime
+				})
+				.from(subscriptionEvents)
+				.where(
+					and(
+						eq(subscriptionEvents.userId, input.userId),
+						eq(subscriptionEvents.type, 'grant'),
+						eq(subscriptionEvents.idempotencyKey, idempotencyKey)
+					)
+				)
 				.limit(1);
-			if (existingLedger) {
+			if (existingGrant) {
 				return {
-					days: current.isLifetime ? null : days,
-					amountRub: existingLedger.amountRub,
-					expiresAt: current.manualExpiresAt,
-					isLifetime: current.isLifetime
+					days: existingGrant.days,
+					amountRub: existingGrant.amountRub,
+					expiresAt: existingGrant.afterExpiresAt,
+					isLifetime: existingGrant.afterLifetime ?? false,
+					replayed: true
 				};
 			}
 		}
@@ -228,7 +288,7 @@ export async function grantManual(input: ManualGrantInput) {
 			throw new SubscriptionError('Подписка отозвана. Сначала восстановите её');
 		}
 		if (current.isLifetime && !input.lifetime) {
-			throw new SubscriptionError('У пользователя уже вечная подписка');
+			throw new SubscriptionError('У пользователя уже бессрочная подписка');
 		}
 
 		const MAX_MANUAL_MS = MAX_MANUAL_DAYS * 86_400_000;
@@ -272,6 +332,7 @@ export async function grantManual(input: ManualGrantInput) {
 			userId: input.userId,
 			type: 'grant',
 			source: 'manual',
+			idempotencyKey,
 			days: bookedDays,
 			amountRub,
 			pricePerDay: amountRub != null ? price : null,
@@ -291,7 +352,9 @@ export async function grantManual(input: ManualGrantInput) {
 					createdAt: now,
 					source: 'manual',
 					note: input.note,
-					idempotencyKey: idempotencyKey ?? `grant:${eventId}`
+					idempotencyKey: idempotencyKey
+						? manualGrantLedgerKey(input.userId, idempotencyKey)
+						: `grant:${eventId}`
 				})
 			);
 		}
@@ -300,7 +363,8 @@ export async function grantManual(input: ManualGrantInput) {
 			days: bookedDays,
 			amountRub,
 			expiresAt: manualExpiresAt,
-			isLifetime
+			isLifetime,
+			replayed: false
 		};
 	});
 
@@ -471,7 +535,7 @@ export async function adjustManualDays(input: {
 		if (!current) throw new SubscriptionError('Не удалось загрузить запись подписки');
 		if (current.isLifetime) {
 			throw new SubscriptionError(
-				'У пользователя вечная подписка — для изменения задайте точную дату окончания или сбросьте её'
+				'У пользователя бессрочная подписка — для изменения задайте точную дату окончания или сбросьте её'
 			);
 		}
 

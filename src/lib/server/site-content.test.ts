@@ -6,12 +6,12 @@ import {
 	normalizeAboutSectionOrder,
 	normalizeSocialLinks,
 	setDeveloperAccount
-} from './site-content';
+} from '$lib/server/site-content';
 import {
 	DEFAULT_ABOUT_SECTION_ORDER,
 	DEFAULT_FEEDBACK_URL,
 	DEFAULT_SUPPORT_SETTINGS
-} from '$lib/types/site';
+} from '$lib/shared/types/site';
 
 describe('site content normalization', () => {
 	it('keeps feedback URL and developer account links for the about page', () => {

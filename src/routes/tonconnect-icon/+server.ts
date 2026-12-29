@@ -1,5 +1,5 @@
 import type { RequestHandler } from './$types';
-import iconDataUrl from '$lib/assets/tonconnect-icon.png?inline';
+import iconDataUrl from '$lib/shared/assets/tonconnect-icon.png';
 
 let icon: Uint8Array<ArrayBuffer> | null = null;
 

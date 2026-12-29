@@ -4,7 +4,7 @@ import {
 	canManageBroadcast,
 	canPerformBroadcastHostAction,
 	isBroadcastChatModerationAction
-} from './broadcast-access';
+} from '$lib/server/broadcast-access';
 
 const state = { hostUserId: 'host-1' };
 const host = { id: 'host-1', role: 'user' };

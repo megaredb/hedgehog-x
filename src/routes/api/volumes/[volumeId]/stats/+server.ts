@@ -1,7 +1,8 @@
 import { json } from '@sveltejs/kit';
-import { count, eq, sum } from 'drizzle-orm';
+import { and, count, eq, sum } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { chapterLikes, chapters, listeningSessions, volumes } from '$lib/server/db/schema';
+import { chapterLikes, chapters, listeningSessions, volumes } from '$lib/server/db';
+import { cacheHeaders } from '$lib/server/http-cache';
 import { canViewVolume } from '$lib/server/volume-visibility';
 import type { RequestHandler } from './$types';
 
@@ -16,6 +17,9 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 	if (!volume || !canViewVolume(locals.user, volume)) {
 		return json({ error: 'Not found' }, { status: 404 });
 	}
+	// Aggregates only cover published chapters so the public response is identical
+	// for guests and admins. Draft volumes stay visible to admins, but their
+	// response must never be stored in a shared cache.
 	const [likeRows, [secondsRow]] = await Promise.all([
 		db
 			.select({
@@ -25,12 +29,13 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 			})
 			.from(chapterLikes)
 			.innerJoin(chapters, eq(chapterLikes.chapterId, chapters.id))
-			.where(eq(chapters.volumeId, volumeId))
+			.where(and(eq(chapters.volumeId, volumeId), eq(chapters.published, true)))
 			.groupBy(chapterLikes.chapterId, chapterLikes.versionId),
 		db
 			.select({ value: sum(listeningSessions.listenedSeconds) })
 			.from(listeningSessions)
-			.where(eq(listeningSessions.volumeId, volumeId))
+			.innerJoin(chapters, eq(listeningSessions.chapterId, chapters.id))
+			.where(and(eq(listeningSessions.volumeId, volumeId), eq(chapters.published, true)))
 	]);
 	return json(
 		{
@@ -43,6 +48,8 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 			),
 			listenedSeconds: Number(secondsRow?.value ?? 0)
 		},
-		{ headers: { 'Cache-Control': 'public, max-age=5, stale-while-revalidate=30' } }
+		{
+			headers: cacheHeaders(volume.published ? 'publicShort' : 'privateNoStore')
+		}
 	);
 };

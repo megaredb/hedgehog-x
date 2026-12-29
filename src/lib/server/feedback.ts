@@ -1,4 +1,4 @@
-import { DEFAULT_FEEDBACK_URL } from '$lib/types/site';
+import { DEFAULT_FEEDBACK_URL } from '$lib/shared/types';
 
 export function safeFeedbackTarget(value: unknown, fallback = DEFAULT_FEEDBACK_URL): string {
 	if (typeof value !== 'string' || !value.trim()) return fallback;

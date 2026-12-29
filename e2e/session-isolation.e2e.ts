@@ -204,10 +204,10 @@ test.describe('P0-05: session isolation', () => {
 	}) => {
 		await mockLoggedIn(page);
 		await page.goto('/auth');
-		await expect(page.getByRole('button', { name: 'Выйти' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Выйти', exact: true })).toBeVisible();
 		await seedLocalState(page, 'user-a');
 
-		await page.getByRole('button', { name: 'Выйти' }).click();
+		await page.getByRole('button', { name: 'Выйти', exact: true }).click();
 		await expect(page).toHaveURL('/');
 		await expect
 			.poll(async () => {
@@ -220,11 +220,11 @@ test.describe('P0-05: session isolation', () => {
 	test('logout clears local data, queue and owner even offline', async ({ page, context }) => {
 		await mockLoggedIn(page);
 		await page.goto('/auth');
-		await expect(page.getByRole('button', { name: 'Выйти' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Выйти', exact: true })).toBeVisible();
 		await seedLocalState(page, 'user-a');
 
 		await context.setOffline(true);
-		await page.getByRole('button', { name: 'Выйти' }).click();
+		await page.getByRole('button', { name: 'Выйти', exact: true }).click();
 
 		await expect
 			.poll(async () => {
@@ -245,7 +245,7 @@ test.describe('P0-05: session isolation', () => {
 			});
 		});
 		await page.goto('/auth');
-		await expect(page.getByRole('button', { name: 'Выйти' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Выйти', exact: true })).toBeVisible();
 		await seedLocalState(page, 'user-a');
 
 		active = false;

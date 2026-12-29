@@ -1,7 +1,5 @@
-import { eq } from 'drizzle-orm';
-import { db } from '$lib/server/db';
-import { siteSettings } from '$lib/server/db/schema';
-import { DEFAULT_SITE_MIRRORS, type MirrorAutoRole, type SiteMirror } from '$lib/types/site';
+import { DEFAULT_SITE_MIRRORS, type MirrorAutoRole, type SiteMirror } from '$lib/shared/types';
+import { createSettingsCache } from '$lib/server/settings-cache';
 
 export interface MediaSettings {
 	mediaProxyEnabled: boolean;
@@ -23,6 +21,8 @@ export interface FeatureSettings {
 	broadcastCreateAll: boolean;
 	/** When false, community broadcast covers may only be picked from existing R2 images. */
 	broadcastCoverUploads: boolean;
+	/** Admin-editable bullet list shown in the broadcast creation wizard. */
+	broadcastWhatsAvailableItems: string[];
 	/**
 	 * Warm the offline page/media cache for every visitor, not only for the
 	 * installed PWA. Off by default: a regular tab must not download the whole
@@ -35,12 +35,22 @@ export interface FeatureSettings {
 	timecodeSubmissionsAccessMode: 'all' | 'whitelist';
 	/** Hide previous/next chapter buttons in the compact player and mobile drawer. */
 	hideChapterNavButtons: boolean;
+	/** Seasonal site-wide snow celebration. Off hides snow and the user setting. */
+	snowfallEnabled: boolean;
 }
 
 export const DEFAULT_MEDIA_SETTINGS: MediaSettings = {
 	mediaProxyEnabled: false,
 	mediaDirectBaseUrl: ''
 };
+
+export const DEFAULT_BROADCAST_WHATS_AVAILABLE_ITEMS = [
+	'аудио выбранных глав и синхронное прослушивание;',
+	'пауза и перемотка для всех слушателей;',
+	'показ иллюстраций главы в любой момент;',
+	'чат с возможностью удалять сообщения;',
+	'запись эфира в «Записях», если оставить галочку.'
+];
 
 export const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
 	donorsPageEnabled: true,
@@ -49,10 +59,12 @@ export const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
 	broadcastViewAll: false,
 	broadcastCreateAll: false,
 	broadcastCoverUploads: true,
+	broadcastWhatsAvailableItems: [...DEFAULT_BROADCAST_WHATS_AVAILABLE_ITEMS],
 	offlineWarmAll: false,
 	timecodeSubmissionsEnabled: false,
 	timecodeSubmissionsAccessMode: 'all',
-	hideChapterNavButtons: false
+	hideChapterNavButtons: false,
+	snowfallEnabled: false
 };
 
 export interface CompletionAudioSettings {
@@ -115,55 +127,6 @@ export function normalizeDonorsLimit(
 	const parsed = Number(value);
 	if (!Number.isFinite(parsed)) return fallback;
 	return Math.min(DONORS_LIMIT_MAX, Math.max(DONORS_LIMIT_MIN, Math.floor(parsed)));
-}
-
-const CACHE_TTL_MS = 15_000;
-
-interface SettingsCacheOptions<T> {
-	key: string;
-	normalize: (value: unknown) => T;
-	fallback: () => T;
-	clone: (value: T) => T;
-	fromStored?: (value: unknown) => unknown;
-	toStored?: (value: T) => unknown;
-	afterLoad?: (value: T) => void;
-}
-
-function createSettingsCache<T>(options: SettingsCacheOptions<T>) {
-	let cached: { value: T; expiresAt: number } | null = null;
-	return {
-		async load(force = false): Promise<T> {
-			if (!force && cached && cached.expiresAt > Date.now()) return options.clone(cached.value);
-			const [row] = await db
-				.select()
-				.from(siteSettings)
-				.where(eq(siteSettings.key, options.key))
-				.limit(1);
-			const value = row
-				? options.normalize(options.fromStored ? options.fromStored(row.value) : row.value)
-				: options.fallback();
-			options.afterLoad?.(value);
-			cached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
-			return options.clone(value);
-		},
-		async save(input: T): Promise<T> {
-			const value = options.normalize(input);
-			const stored = options.toStored ? options.toStored(value) : { ...value };
-			await db
-				.insert(siteSettings)
-				.values({ key: options.key, value: stored as Record<string, unknown> })
-				.onConflictDoUpdate({
-					target: siteSettings.key,
-					set: { value: stored as Record<string, unknown>, updatedAt: new Date() }
-				});
-			options.afterLoad?.(value);
-			cached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
-			return options.clone(value);
-		},
-		invalidate(): void {
-			cached = null;
-		}
-	};
 }
 
 function cleanBaseUrl(value: unknown): string {
@@ -366,6 +329,19 @@ export function invalidateUploadSettingsCache(): void {
 	uploadSettingsCache.invalidate();
 }
 
+export function normalizeBroadcastWhatsAvailableItems(value: unknown): string[] {
+	if (!Array.isArray(value)) return [...DEFAULT_BROADCAST_WHATS_AVAILABLE_ITEMS];
+	return value
+		.map((item) =>
+			String(item ?? '')
+				.trim()
+				.replace(/^[-•]\s*/, '')
+				.slice(0, 300)
+		)
+		.filter(Boolean)
+		.slice(0, 20);
+}
+
 export function normalizeFeatureSettings(value: unknown): FeatureSettings {
 	const row = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 	return {
@@ -378,11 +354,15 @@ export function normalizeFeatureSettings(value: unknown): FeatureSettings {
 		broadcastViewAll: row.broadcastViewAll === true,
 		broadcastCreateAll: row.broadcastCreateAll === true,
 		broadcastCoverUploads: row.broadcastCoverUploads !== false,
+		broadcastWhatsAvailableItems: normalizeBroadcastWhatsAvailableItems(
+			row.broadcastWhatsAvailableItems
+		),
 		offlineWarmAll: row.offlineWarmAll === true,
 		timecodeSubmissionsEnabled: row.timecodeSubmissionsEnabled === true,
 		timecodeSubmissionsAccessMode:
 			row.timecodeSubmissionsAccessMode === 'whitelist' ? 'whitelist' : 'all',
-		hideChapterNavButtons: row.hideChapterNavButtons === true
+		hideChapterNavButtons: row.hideChapterNavButtons === true,
+		snowfallEnabled: row.snowfallEnabled === true
 	};
 }
 

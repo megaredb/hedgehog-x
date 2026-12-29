@@ -10,7 +10,7 @@ export const GET: RequestHandler = async ({ locals, cookies, url }) => {
 	if (!proofRateLimiter.allow(locals.user.id)) {
 		return json({ error: 'Слишком много попыток. Попробуйте позже.' }, { status: 429 });
 	}
-	const nonce = issueTonProofNonce(locals.user.id);
+	const nonce = await issueTonProofNonce(locals.user.id);
 	cookies.set(TON_PROOF_COOKIE, nonce, {
 		path: '/api/user/wallets',
 		httpOnly: true,

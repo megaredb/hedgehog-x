@@ -4,24 +4,28 @@ import {
 	asc,
 	desc,
 	eq,
+	gte,
 	ilike,
 	inArray,
 	isNotNull,
 	isNull,
+	lte,
 	or,
 	sql,
 	type SQL
 } from 'drizzle-orm';
-import { db } from './db';
+import { db } from '$lib/server/db';
 import {
 	books,
 	chapters,
 	notifications,
+	subscriptionSources,
+	subscriptions,
 	telegramDeliveries,
 	user,
 	userPreferences,
 	volumes
-} from './db/schema';
+} from '$lib/server/db';
 import {
 	BROADCAST_NOTIFICATION_KINDS,
 	IMPORTANT_NOTIFICATION_KINDS,
@@ -32,47 +36,36 @@ import {
 	type ImportantNotificationKind,
 	type NotificationCategory,
 	type NotificationKind
-} from '$lib/notifications/kinds';
-import { getImportantNotificationExample } from '$lib/notifications/examples';
-import { isNotificationAudience, type NotificationAudience } from '$lib/notifications/audiences';
+} from '$lib/entities/notification';
+import { getImportantNotificationExample } from '$lib/entities/notification';
+import { stripChapterNumberPrefix } from '$lib/shared/lib/utils';
+import { isNotificationAudience, type NotificationAudience } from '$lib/entities/notification';
 import { getSubscriptionSummaries } from '$lib/server/subscriptions/entitlement';
-import { dispatchPushNotifications } from './push';
+import { dispatchPushNotifications } from '$lib/server/push';
 import {
 	enqueueTelegramNotifications,
 	scheduleTelegramMessageDeletions,
 	type TelegramMessageDeletionTarget,
 	type TelegramNotificationInput
-} from './telegram-notifications';
-import { formatDuration, formatMoscowDateTime } from '$lib/utils/time';
-import { createLogger } from '$lib/logger';
+} from '$lib/server/telegram-notifications';
+import { formatDuration, formatMoscowDateTime } from '$lib/shared/lib/utils';
+import { createLogger } from '$lib/shared/lib/logger';
+import type { NotificationPreferences, UserNotification } from '$lib/shared/types';
+import {
+	SUBSCRIPTION_EXPIRY_AFTER_WINDOW_DAYS,
+	SUBSCRIPTION_EXPIRY_NOTICE_DAYS,
+	resolveSubscriptionExpiryNotice,
+	type SubscriptionExpiryNotice
+} from '$lib/server/subscriptions/expiry-notice';
 
 const log = createLogger('Notifications');
-const MAX_NOTIFICATION_RECIPIENTS = 5000;
 
 export const CHAPTER_NOTIFICATION_KIND = 'new_chapter';
 export const NOTIFICATIONS_PAGE_SIZE = 20;
 
 export type NotificationFilter = 'all' | 'unread' | 'read';
 
-export interface UserNotification {
-	id: string;
-	kind: string;
-	chapterId: string | null;
-	chapterTitle: string | null;
-	chapterNumber: number | null;
-	volumeId: string | null;
-	volumeTitle: string | null;
-	bookId: string | null;
-	bookTitle: string | null;
-	title: string | null;
-	body: string | null;
-	href: string | null;
-	imageUrl: string | null;
-	coverUrl: string | null;
-	coverBlurhash: string | null;
-	createdAt: string;
-	readAt: string | null;
-}
+export type { UserNotification } from '$lib/shared/types';
 
 /** @deprecated use UserNotification */
 export type ChapterNotification = UserNotification;
@@ -131,20 +124,12 @@ export interface NotificationExampleResult {
 	chapterTitle?: string;
 }
 
-export interface NotificationPreferences {
-	chapterNotifications: boolean;
-	paymentNotifications: boolean;
-	systemNotifications: boolean;
-	proposalNotifications: boolean;
-	broadcastOfficialNotifications: boolean;
-	broadcastCommunityNotifications: boolean;
-	telegramNotifications: boolean;
-	telegramQuiet: boolean;
-}
+export type { NotificationPreferences } from '$lib/shared/types';
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
 	chapterNotifications: true,
 	paymentNotifications: true,
+	subscriptionExpiryNotifications: true,
 	systemNotifications: true,
 	proposalNotifications: true,
 	broadcastOfficialNotifications: true,
@@ -172,7 +157,7 @@ function audienceCategory(
 }
 
 async function getAllUserIds(): Promise<string[]> {
-	const rows = await db.select({ id: user.id }).from(user).limit(MAX_NOTIFICATION_RECIPIENTS);
+	const rows = await db.select({ id: user.id }).from(user).orderBy(asc(user.id));
 	return rows.map((row) => row.id);
 }
 
@@ -209,6 +194,7 @@ export async function getNotificationPreferences(userId: string): Promise<Notifi
 		.select({
 			chapterNotifications: userPreferences.chapterNotifications,
 			paymentNotifications: userPreferences.paymentNotifications,
+			subscriptionExpiryNotifications: userPreferences.subscriptionExpiryNotifications,
 			systemNotifications: userPreferences.systemNotifications,
 			proposalNotifications: userPreferences.proposalNotifications,
 			broadcastOfficialNotifications: userPreferences.broadcastOfficialNotifications,
@@ -532,39 +518,41 @@ export async function notifyNewChapters(chapterIds: string[]): Promise<number> {
 		.select({ userId: user.id })
 		.from(user)
 		.leftJoin(userPreferences, eq(userPreferences.userId, user.id))
-		.where(or(isNull(userPreferences.userId), eq(userPreferences.chapterNotifications, true)))
-		.limit(MAX_NOTIFICATION_RECIPIENTS);
+		.where(or(isNull(userPreferences.userId), eq(userPreferences.chapterNotifications, true)));
 	if (recipients.length === 0) return 0;
 	let inserted = 0;
-	const insertedPairs: Array<{
-		notificationId: string;
-		userId: string;
-		chapterId: string | null;
-	}> = [];
-	const values = recipients.flatMap((recipient) =>
-		publicChapters.map((chapter) => ({
+	// Work one chapter at a time. Previously recipients × chapters produced up to
+	// 5 million objects in one flatMap; this loop keeps memory bounded regardless
+	// of how many users/chapters are published together.
+	for (const chapter of publicChapters) {
+		const values = recipients.map((recipient) => ({
 			userId: recipient.userId,
 			kind: CHAPTER_NOTIFICATION_KIND,
 			chapterId: chapter.id,
 			dedupeKey: CHAPTER_NOTIFICATION_KIND + ':' + chapter.id
-		}))
-	);
-	for (let i = 0; i < values.length; i += 500) {
-		const batch = values.slice(i, i + 500);
-		const result = await db.insert(notifications).values(batch).onConflictDoNothing().returning({
-			id: notifications.id,
-			userId: notifications.userId,
-			chapterId: notifications.chapterId
-		});
-		inserted += result.length;
-		for (const row of result)
-			insertedPairs.push({
-				notificationId: row.id,
-				userId: row.userId,
-				chapterId: row.chapterId
+		}));
+		const insertedPairs: Array<{
+			notificationId: string;
+			userId: string;
+			chapterId: string | null;
+		}> = [];
+		for (let i = 0; i < values.length; i += 500) {
+			const batch = values.slice(i, i + 500);
+			const result = await db.insert(notifications).values(batch).onConflictDoNothing().returning({
+				id: notifications.id,
+				userId: notifications.userId,
+				chapterId: notifications.chapterId
 			});
+			inserted += result.length;
+			for (const row of result)
+				insertedPairs.push({
+					notificationId: row.id,
+					userId: row.userId,
+					chapterId: row.chapterId
+				});
+		}
+		if (insertedPairs.length > 0) await dispatchChapterPushNotifications(insertedPairs);
 	}
-	if (insertedPairs.length > 0) await dispatchChapterPushNotifications(insertedPairs);
 	return inserted;
 }
 
@@ -581,6 +569,7 @@ async function dispatchChapterPushNotifications(
 			.select({
 				id: chapters.id,
 				title: chapters.title,
+				chapterNumber: chapters.chapterNumber,
 				bookId: books.id,
 				bookTitle: books.title,
 				bookCoverUrl: books.coverUrl,
@@ -597,11 +586,14 @@ async function dispatchChapterPushNotifications(
 		const items = validPairs.flatMap((pair) => {
 			const row = byId.get(pair.chapterId);
 			if (!row) return [];
+			const chapterTitle = stripChapterNumberPrefix(row.title, row.chapterNumber);
 			return [
 				{
 					userId: pair.userId,
 					notificationId: pair.notificationId,
-					title: 'Новая глава — ' + row.title,
+					title: chapterTitle
+						? 'Новая глава — ' + chapterTitle
+						: 'Новая глава: Глава ' + row.chapterNumber,
 					body: row.bookTitle + ' · ' + row.volumeTitle,
 					url: notificationHref({ ...row, chapterId: pair.chapterId }) ?? '/notifications',
 					tag: 'chapter-' + pair.chapterId,
@@ -613,12 +605,15 @@ async function dispatchChapterPushNotifications(
 		const telegramItems: TelegramNotificationInput[] = validPairs.flatMap((pair) => {
 			const row = byId.get(pair.chapterId);
 			if (!row) return [];
+			const chapterTitle = stripChapterNumberPrefix(row.title, row.chapterNumber);
 			return [
 				{
 					notificationId: pair.notificationId,
 					userId: pair.userId,
 					kind: CHAPTER_NOTIFICATION_KIND,
-					title: 'Новая глава — ' + row.title,
+					title: chapterTitle
+						? 'Новая глава — ' + chapterTitle
+						: 'Новая глава: Глава ' + row.chapterNumber,
 					body: row.bookTitle + ' · ' + row.volumeTitle,
 					href: notificationHref({ ...row, chapterId: pair.chapterId }) ?? '/notifications',
 					listenHref: notificationListenHref({ ...row, chapterId: pair.chapterId }),
@@ -674,17 +669,14 @@ function notificationPreferenceCondition(kind: string): SQL | undefined {
 export async function createNotificationCampaign(
 	input: NotificationCampaignInput
 ): Promise<number> {
-	const requestedIds = input.recipientIds
-		? [...new Set(input.recipientIds.filter(Boolean))].slice(0, MAX_NOTIFICATION_RECIPIENTS)
-		: null;
+	const requestedIds = input.recipientIds ? [...new Set(input.recipientIds.filter(Boolean))] : null;
 	if (requestedIds && requestedIds.length === 0) return 0;
 	const prefAllowed = notificationPreferenceCondition(input.kind);
 	const recipients = await db
 		.select({ id: user.id })
 		.from(user)
 		.leftJoin(userPreferences, eq(userPreferences.userId, user.id))
-		.where(and(prefAllowed, requestedIds ? inArray(user.id, requestedIds) : undefined))
-		.limit(MAX_NOTIFICATION_RECIPIENTS);
+		.where(and(prefAllowed, requestedIds ? inArray(user.id, requestedIds) : undefined));
 	if (recipients.length === 0) return 0;
 	const normalizedBody = input.body?.trim() ? input.body.trim() : null;
 	const values = recipients.map((recipient) => ({
@@ -708,41 +700,189 @@ export async function createNotificationCampaign(
 		insertedRows.push(...result);
 	}
 	if (insertedRows.length > 0) {
-		try {
-			const pushBodySource = normalizedBody ?? '';
-			const pushBody =
-				pushBodySource.length > 500 ? pushBodySource.slice(0, 499) + '…' : pushBodySource;
-			await dispatchPushNotifications(
-				insertedRows.map((row) => ({
-					userId: row.userId,
-					notificationId: row.id,
-					title: input.title,
-					body: pushBody,
-					url: input.href ?? '/notifications',
-					tag: input.dedupeKey.slice(0, 120),
-					icon: input.imageUrl ?? null
-				}))
-			);
-		} catch (error) {
-			log.warn('Notification push delivery failed', error);
-		}
-		try {
-			await enqueueTelegramNotifications(
-				insertedRows.map((row) => ({
-					notificationId: row.id,
-					userId: row.userId,
-					kind: input.kind,
-					title: input.title,
-					body: normalizedBody,
-					href: input.href,
-					imageUrl: input.imageUrl
-				}))
-			);
-		} catch (error) {
-			log.warn('Notification Telegram enqueue failed', error);
-		}
+		await dispatchNotificationDeliveries(
+			insertedRows.map((row) => ({
+				notificationId: row.id,
+				userId: row.userId,
+				kind: input.kind,
+				title: input.title,
+				body: normalizedBody,
+				href: input.href,
+				imageUrl: input.imageUrl,
+				dedupeKey: input.dedupeKey
+			}))
+		);
 	}
 	return inserted;
+}
+
+interface NotificationDeliveryRow {
+	notificationId: string;
+	userId: string;
+	kind: string;
+	title: string;
+	body: string | null;
+	href: string | null;
+	imageUrl: string | null;
+	dedupeKey: string;
+}
+
+function pushNotificationBody(body: string | null): string {
+	const source = body ?? '';
+	return source.length > 500 ? source.slice(0, 499) + '…' : source;
+}
+
+/** The in-app rows are already persisted; push and Telegram delivery are best-effort. */
+async function dispatchNotificationDeliveries(rows: NotificationDeliveryRow[]): Promise<void> {
+	if (rows.length === 0) return;
+	try {
+		await dispatchPushNotifications(
+			rows.map((row) => ({
+				userId: row.userId,
+				notificationId: row.notificationId,
+				title: row.title,
+				body: pushNotificationBody(row.body),
+				url: row.href ?? '/notifications',
+				tag: row.dedupeKey.slice(0, 120),
+				icon: row.imageUrl ?? null
+			}))
+		);
+	} catch (error) {
+		log.warn('Notification push delivery failed', error);
+	}
+	try {
+		const telegramItems: TelegramNotificationInput[] = rows.map((row) => ({
+			notificationId: row.notificationId,
+			userId: row.userId,
+			kind: row.kind,
+			title: row.title,
+			body: row.body,
+			href: row.href,
+			imageUrl: row.imageUrl
+		}));
+		await enqueueTelegramNotifications(telegramItems);
+	} catch (error) {
+		log.warn('Notification Telegram enqueue failed', error);
+	}
+}
+
+export interface SubscriptionExpiryNotificationResult {
+	before: number;
+	after: number;
+}
+
+/**
+ * Sends one reminder 3 days before a premium subscription expires and one
+ * notice after expiry. Both are keyed by the exact expiry timestamp, so a
+ * renewed subscription starts a new cycle and repeated ticks/concurrent
+ * workers cannot send the same notice twice.
+ */
+export async function notifySubscriptionExpiry(
+	now = new Date()
+): Promise<SubscriptionExpiryNotificationResult> {
+	const earliestExpiry = new Date(
+		now.getTime() - SUBSCRIPTION_EXPIRY_AFTER_WINDOW_DAYS * 86_400_000
+	);
+	const latestExpiry = new Date(now.getTime() + SUBSCRIPTION_EXPIRY_NOTICE_DAYS * 86_400_000);
+	const candidates = await db
+		.select({
+			userId: subscriptions.userId,
+			manualExpiresAt: subscriptions.manualExpiresAt,
+			isLifetime: subscriptions.isLifetime,
+			blockedAt: subscriptions.blockedAt,
+			revokedAt: subscriptions.revokedAt,
+			preferenceEnabled: userPreferences.subscriptionExpiryNotifications
+		})
+		.from(subscriptions)
+		.leftJoin(userPreferences, eq(userPreferences.userId, subscriptions.userId))
+		.where(
+			and(
+				isNotNull(subscriptions.manualExpiresAt),
+				eq(subscriptions.isLifetime, false),
+				isNull(subscriptions.revokedAt),
+				isNull(subscriptions.blockedAt),
+				gte(subscriptions.manualExpiresAt, earliestExpiry),
+				lte(subscriptions.manualExpiresAt, latestExpiry),
+				or(
+					isNull(userPreferences.userId),
+					eq(userPreferences.subscriptionExpiryNotifications, true)
+				)
+			)
+		);
+	if (candidates.length === 0) return { before: 0, after: 0 };
+
+	const activeSources = await db
+		.select({ userId: subscriptionSources.userId })
+		.from(subscriptionSources)
+		.where(
+			and(
+				inArray(subscriptionSources.userId, [...new Set(candidates.map((row) => row.userId))]),
+				eq(subscriptionSources.active, true)
+			)
+		);
+	const activeSourceUserIds = new Set(activeSources.map((row) => row.userId));
+	const pending: Array<{ userId: string; notice: SubscriptionExpiryNotice }> = [];
+	for (const row of candidates) {
+		if (!row.manualExpiresAt) continue;
+		const notice = resolveSubscriptionExpiryNotice(
+			{
+				manualExpiresAt: row.manualExpiresAt,
+				isLifetime: row.isLifetime,
+				blocked: row.blockedAt !== null,
+				revoked: row.revokedAt !== null,
+				hasActiveSource: activeSourceUserIds.has(row.userId),
+				preferenceEnabled: row.preferenceEnabled !== false
+			},
+			now
+		);
+		if (notice) pending.push({ userId: row.userId, notice });
+	}
+	if (pending.length === 0) return { before: 0, after: 0 };
+
+	let before = 0;
+	let after = 0;
+	const deliveries: NotificationDeliveryRow[] = [];
+	for (let i = 0; i < pending.length; i += 500) {
+		const chunk = pending.slice(i, i + 500);
+		const noticeByDedupeKey = new Map(chunk.map((item) => [item.notice.dedupeKey, item.notice]));
+		const insertedRows = await db
+			.insert(notifications)
+			.values(
+				chunk.map(({ userId, notice }) => ({
+					userId,
+					kind: 'payment',
+					title: notice.title,
+					body: notice.body,
+					href: notice.href,
+					imageUrl: null,
+					dedupeKey: notice.dedupeKey
+				}))
+			)
+			.onConflictDoNothing()
+			.returning({
+				id: notifications.id,
+				userId: notifications.userId,
+				dedupeKey: notifications.dedupeKey
+			});
+		for (const row of insertedRows) {
+			const notice = noticeByDedupeKey.get(row.dedupeKey);
+			if (!notice) continue;
+			if (notice.phase === 'before') before++;
+			else after++;
+			deliveries.push({
+				notificationId: row.id,
+				userId: row.userId,
+				kind: 'payment',
+				title: notice.title,
+				body: notice.body,
+				href: notice.href,
+				imageUrl: null,
+				dedupeKey: notice.dedupeKey
+			});
+		}
+	}
+	if (deliveries.length > 0) await dispatchNotificationDeliveries(deliveries);
+	return { before, after };
 }
 export async function sendImportantNotification(input: {
 	kind: ImportantNotificationKind;
@@ -833,9 +973,7 @@ export async function sendUpdateNotificationExample(
 ): Promise<NotificationExampleResult> {
 	const chapter = await getLatestChapterForUpdateExample();
 	if (!chapter) return { inserted: 0 };
-	const requestedIds = recipientIds
-		? [...new Set(recipientIds.filter(Boolean))].slice(0, MAX_NOTIFICATION_RECIPIENTS)
-		: null;
+	const requestedIds = recipientIds ? [...new Set(recipientIds.filter(Boolean))] : null;
 	if (requestedIds && requestedIds.length === 0) {
 		return { inserted: 0, chapterId: chapter.id, chapterTitle: chapter.title };
 	}
@@ -848,8 +986,7 @@ export async function sendUpdateNotificationExample(
 				or(isNull(userPreferences.userId), eq(userPreferences.chapterNotifications, true)),
 				requestedIds ? inArray(user.id, requestedIds) : undefined
 			)
-		)
-		.limit(MAX_NOTIFICATION_RECIPIENTS);
+		);
 	if (recipients.length === 0) {
 		return { inserted: 0, chapterId: chapter.id, chapterTitle: chapter.title };
 	}
@@ -1188,7 +1325,7 @@ export async function deleteNotificationCampaign(
 		);
 		return { deleted: deleted.length, targets };
 	});
-	if (result.targets.length > 0) scheduleTelegramMessageDeletions(result.targets);
+	if (result.targets.length > 0) await scheduleTelegramMessageDeletions(result.targets);
 	return { deleted: result.deleted, telegramMessages: result.targets.length };
 }
 

@@ -1,12 +1,12 @@
 import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { bookmarks } from '$lib/server/db/schema';
-import { normalizeVersionId } from '$lib/audio-version';
+import { bookmarks } from '$lib/server/db';
+import { normalizeVersionId } from '$lib/entities/audio';
 import {
 	filterBookmarksForBroadcastItem,
 	type BroadcastBookmarkItemScope
-} from '$lib/broadcasts/bookmarks';
-import { getBroadcastTimelineItems, type BroadcastState } from '$lib/broadcasts/domain';
+} from '$lib/entities/broadcast';
+import { getBroadcastTimelineItems, type BroadcastState } from '$lib/entities/broadcast';
 
 export interface BroadcastHostBookmarkRow {
 	id: string;

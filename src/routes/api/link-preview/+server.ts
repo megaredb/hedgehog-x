@@ -1,10 +1,14 @@
 import { error, json } from '@sveltejs/kit';
+import { z } from 'zod';
 import { env as privateEnv } from '$env/dynamic/private';
 import { env as publicEnv } from '$env/dynamic/public';
 import { hasBroadcastAccess } from '$lib/server/broadcasts';
 import { fetchLinkPreview, isAllowedPreviewUrl } from '$lib/server/og-preview';
 import { createRateLimiter } from '$lib/server/rate-limit';
+import { requireJsonBody } from '$lib/server/validation';
 import type { RequestHandler } from './$types';
+
+const previewBodySchema = z.looseObject({ url: z.unknown().optional() });
 
 const previewRateLimiter = createRateLimiter(20, 60_000, { maxEntries: 2_000 });
 
@@ -50,8 +54,8 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
 		throw error(429, 'Слишком много запросов');
 	}
 
-	const payload = await request.json().catch(() => null);
-	const raw = typeof payload?.url === 'string' ? payload.url.trim() : '';
+	const payload = await requireJsonBody(request, previewBodySchema);
+	const raw = typeof payload.url === 'string' ? payload.url.trim() : '';
 	if (!raw) throw error(400, 'Ссылка не указана');
 
 	const trustedHost = resolveTrustedHost(url.hostname);

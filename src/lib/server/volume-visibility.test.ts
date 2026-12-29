@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isHttpError } from '@sveltejs/kit';
-import { assertVolumeVisible, canViewVolume, filterVisibleVolumes } from './volume-visibility';
+import {
+	assertVolumeVisible,
+	canViewVolume,
+	filterVisibleVolumes
+} from '$lib/server/volume-visibility';
 
 test('published volumes are visible to guests and users', () => {
 	for (const viewer of [null, undefined, { role: 'user' }]) {

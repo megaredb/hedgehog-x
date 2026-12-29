@@ -1,15 +1,14 @@
 import { error, json } from '@sveltejs/kit';
+import { z } from 'zod';
 import { deleteNotifications, getUnreadNotificationCount } from '$lib/server/notifications';
+import { requireJsonBody } from '$lib/server/validation';
 import type { RequestHandler } from './$types';
+
+const deleteBodySchema = z.looseObject({ ids: z.unknown().optional() });
 
 export const POST: RequestHandler = async ({ locals, request }) => {
 	if (!locals.user) throw error(401, 'Требуется вход');
-	let payload: { ids?: unknown };
-	try {
-		payload = (await request.json()) as { ids?: unknown };
-	} catch {
-		throw error(400, 'Ожидается JSON');
-	}
+	const payload = await requireJsonBody(request, deleteBodySchema);
 	if (
 		!Array.isArray(payload.ids) ||
 		payload.ids.length === 0 ||

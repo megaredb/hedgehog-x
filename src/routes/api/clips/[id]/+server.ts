@@ -1,49 +1,54 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
 import { db } from '$lib/server/db';
-import { isUniqueViolation } from '$lib/server/db/errors';
-import { chapterAudioVersions, chapters, sharedClips } from '$lib/server/db/schema';
-import { normalizeClipNote, validateClipRange } from '$lib/clips/domain';
+import { isUniqueViolation } from '$lib/server/db';
+import { isAdminRole } from '$lib/server/admin';
+import { chapterAudioVersions, chapters, sharedClips } from '$lib/server/db';
+import { normalizeClipNote, validateClipRange } from '$lib/entities/clip';
+import { jsonError } from '$lib/server/http-json';
+import { parseJsonBody } from '$lib/server/validation';
+
+const clipPatchSchema = z.looseObject(
+	{
+		isPublic: z.unknown().optional(),
+		startSeconds: z.unknown().optional(),
+		endSeconds: z.unknown().optional(),
+		note: z.unknown().optional()
+	},
+	{ error: 'Некорректный запрос' }
+);
 
 /**
- * Owner (or full admin) updates the shared link:
+ * Owner (or admin/author) updates the shared link:
  * - isPublic toggles access while preserving views;
  * - startSeconds/endSeconds/note keep the link in sync with an edited bookmark.
  */
 export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 	if (!locals.user) {
-		return json({ error: 'Требуется авторизация' }, { status: 401 });
+		return jsonError(401, 'unauthorized', 'Требуется авторизация');
 	}
 
 	const id = params.id?.trim();
 	if (!id) {
-		return json({ error: 'ID не указан' }, { status: 400 });
+		return jsonError(400, 'invalid_id', 'ID не указан');
 	}
 
-	let body: unknown;
-	try {
-		body = await request.json();
-	} catch {
-		return json({ error: 'Некорректный JSON' }, { status: 400 });
-	}
-	const payload = (body && typeof body === 'object' ? body : {}) as {
-		isPublic?: unknown;
-		startSeconds?: unknown;
-		endSeconds?: unknown;
-		note?: unknown;
-	};
+	const parsed = await parseJsonBody(request, clipPatchSchema, 'Некорректный запрос');
+	if (!parsed.ok) return parsed.response;
+	const payload = parsed.data;
 
 	const hasIsPublic = typeof payload.isPublic === 'boolean';
 	const hasRange = payload.startSeconds !== undefined || payload.endSeconds !== undefined;
 	const hasNote = payload.note !== undefined;
 	if (!hasIsPublic && !hasRange && !hasNote) {
-		return json({ error: 'Нет полей для обновления' }, { status: 400 });
+		return jsonError(400, 'missing_fields', 'Нет полей для обновления');
 	}
 	if (
 		hasRange &&
 		(typeof payload.startSeconds !== 'number' || typeof payload.endSeconds !== 'number')
 	) {
-		return json({ error: 'Начало и конец фрагмента должны быть числами' }, { status: 400 });
+		return jsonError(400, 'invalid_range', 'Начало и конец фрагмента должны быть числами');
 	}
 
 	const [clip] = await db
@@ -62,10 +67,10 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 		.where(eq(sharedClips.id, id))
 		.limit(1);
 	if (!clip) {
-		return json({ error: 'Фрагмент не найден' }, { status: 404 });
+		return jsonError(404, 'not_found', 'Фрагмент не найден');
 	}
-	if (clip.userId !== locals.user.id && locals.user.role !== 'admin') {
-		return json({ error: 'Недостаточно прав' }, { status: 403 });
+	if (clip.userId !== locals.user.id && !isAdminRole(locals.user.role)) {
+		return jsonError(403, 'forbidden', 'Недостаточно прав');
 	}
 
 	const changes: {
@@ -84,7 +89,7 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 			.where(eq(chapters.id, clip.chapterId))
 			.limit(1);
 		if (!chapter) {
-			return json({ error: 'Глава не найдена' }, { status: 404 });
+			return jsonError(404, 'chapter_not_found', 'Глава не найдена');
 		}
 
 		let trackDuration = chapter.durationSeconds;
@@ -100,14 +105,14 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 				)
 				.limit(1);
 			if (!version) {
-				return json({ error: 'Версия озвучки не найдена' }, { status: 404 });
+				return jsonError(404, 'version_not_found', 'Версия озвучки не найдена');
 			}
 			trackDuration = version.durationSeconds;
 		}
 
 		const validated = validateClipRange(payload.startSeconds, payload.endSeconds, trackDuration);
 		if (!validated.ok) {
-			return json({ error: validated.error }, { status: 400 });
+			return jsonError(400, 'invalid_range', validated.error);
 		}
 		changes.startSeconds = validated.startSeconds;
 		changes.endSeconds = validated.endSeconds;
@@ -119,7 +124,7 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 		await db.update(sharedClips).set(changes).where(eq(sharedClips.id, id));
 	} catch (error) {
 		if (isUniqueViolation(error)) {
-			return json({ error: 'Такая ссылка уже существует — измените таймкод' }, { status: 409 });
+			return jsonError(409, 'conflict', 'Такая ссылка уже существует — измените таймкод');
 		}
 		throw error;
 	}
@@ -139,12 +144,12 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 
 export const DELETE: RequestHandler = async ({ params, locals }) => {
 	if (!locals.user) {
-		return json({ error: 'Требуется авторизация' }, { status: 401 });
+		return jsonError(401, 'unauthorized', 'Требуется авторизация');
 	}
 
 	const id = params.id?.trim();
 	if (!id) {
-		return json({ error: 'ID не указан' }, { status: 400 });
+		return jsonError(400, 'invalid_id', 'ID не указан');
 	}
 
 	const [clip] = await db
@@ -154,11 +159,11 @@ export const DELETE: RequestHandler = async ({ params, locals }) => {
 		.limit(1);
 
 	if (!clip) {
-		return json({ error: 'Фрагмент не найден' }, { status: 404 });
+		return jsonError(404, 'not_found', 'Фрагмент не найден');
 	}
 
-	if (clip.userId !== locals.user.id && locals.user.role !== 'admin') {
-		return json({ error: 'Недостаточно прав' }, { status: 403 });
+	if (clip.userId !== locals.user.id && !isAdminRole(locals.user.role)) {
+		return jsonError(403, 'forbidden', 'Недостаточно прав');
 	}
 
 	await db.delete(sharedClips).where(eq(sharedClips.id, id));

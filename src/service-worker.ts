@@ -4,7 +4,8 @@ import { registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { ExpirationPlugin } from 'workbox-expiration';
-import { createLogger } from './lib/logger';
+import { createLogger } from '$lib/shared/lib/logger';
+import { APP_NAME } from '$lib/shared/constants';
 import {
 	AUTH_PAGE_CACHE,
 	PUBLIC_PAGE_CACHE,
@@ -23,7 +24,7 @@ import {
 	mergeSvelteKitDataPayload,
 	patchSvelteKitDataWithRootNode,
 	buildRootOnlyDataPayload
-} from './lib/client/page-cache';
+} from '$lib/shared/lib/page-cache';
 
 const log = createLogger('SW');
 
@@ -82,7 +83,7 @@ declare let self: ServiceWorkerGlobalScope;
 
 // 1. Navigation must be handled by a plain fetch listener on WebKit. Workbox
 // NavigationRoute can silently fall through to the network in standalone iOS.
-const offlineDocument = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Страница не сохранена | Hedgehog X</title><style>body{font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#09090b;color:#fafafa;text-align:center;padding:1.5rem}a{color:#09090b;background:#fafafa;text-decoration:none;margin-top:1.5rem;padding:.75rem 1.25rem;border-radius:.75rem;font-weight:600}p{color:#a1a1aa;max-width:420px;line-height:1.6}</style></head><body><h2>Страница не сохранена</h2><p>Эта страница ещё не загружена для офлайна. Откройте настройки и сохраните данные PWA — после этого она будет доступна без сети.</p><a id="offline-settings-link" href="/settings">Открыть настройки</a><script>(function(){var link=document.getElementById('offline-settings-link');link.addEventListener('click',function(event){event.preventDefault();(async function(){try{localStorage.setItem('hedgehog:force-offline','0');}catch(e){}try{var cache=await caches.open('offline-meta');await cache.put('/__force-offline',new Response('false'));}catch(e){}try{if(navigator.serviceWorker.controller)navigator.serviceWorker.controller.postMessage({type:'SET_FORCE_OFFLINE',value:false});}catch(e){}await new Promise(function(resolve){setTimeout(resolve,100);});location.href='/settings';})();});})();</script></body></html>`;
+const offlineDocument = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Страница не сохранена | ${APP_NAME}</title><style>body{font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#09090b;color:#fafafa;text-align:center;padding:1.5rem}a{color:#09090b;background:#fafafa;text-decoration:none;margin-top:1.5rem;padding:.75rem 1.25rem;border-radius:.75rem;font-weight:600}p{color:#a1a1aa;max-width:420px;line-height:1.6}</style></head><body><h2>Страница не сохранена</h2><p>Эта страница ещё не загружена для офлайна. Откройте настройки и сохраните данные PWA — после этого она будет доступна без сети.</p><a id="offline-settings-link" href="/settings">Открыть настройки</a><script>(function(){var link=document.getElementById('offline-settings-link');link.addEventListener('click',function(event){event.preventDefault();(async function(){try{localStorage.setItem('hedgehog:force-offline','0');}catch(e){}try{var cache=await caches.open('offline-meta');await cache.put('/__force-offline',new Response('false'));}catch(e){}try{if(navigator.serviceWorker.controller)navigator.serviceWorker.controller.postMessage({type:'SET_FORCE_OFFLINE',value:false});}catch(e){}await new Promise(function(resolve){setTimeout(resolve,100);});location.href='/settings';})();});})();</script></body></html>`;
 
 async function purgeOpaqueMediaResponses(): Promise<void> {
 	await Promise.all(

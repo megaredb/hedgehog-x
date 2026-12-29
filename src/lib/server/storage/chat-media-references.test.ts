@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appendChatMediaAssetUsages, appendChatMediaReferenceUrls } from './chat-media-references';
+import {
+	appendChatMediaAssetUsages,
+	appendChatMediaReferenceUrls
+} from '$lib/server/storage/chat-media-references';
 
 test('appendChatMediaAssetUsages maps sticker and GIF URLs to asset usages', () => {
 	const allowedOrigins = new Set(['https://cdn.example.com']);

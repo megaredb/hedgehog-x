@@ -1,5 +1,5 @@
 import { createHash, createPublicKey, verify } from 'node:crypto';
-import { createLogger } from '$lib/logger';
+import { createLogger } from '$lib/shared/lib/logger';
 
 const log = createLogger('TonProof');
 

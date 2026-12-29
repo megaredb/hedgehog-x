@@ -1,3 +1,4 @@
+/** Shared bounded TTL map contract: purge expired entries, then evict the oldest until under maxSize. */
 export function setBoundedCache<T extends { expiresAt: number }>(
 	cache: Map<string, T>,
 	key: string,

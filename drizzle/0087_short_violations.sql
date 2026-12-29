@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "guide_completed_at" timestamp;

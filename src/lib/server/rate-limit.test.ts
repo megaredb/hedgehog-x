@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRateLimiter } from './rate-limit';
+import { createRateLimiter } from '$lib/server/rate-limit';
 
 test('rate limiter allows up to limit and refills after window', () => {
 	const limiter = createRateLimiter(2, 1000);

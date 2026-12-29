@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isHttpError } from '@sveltejs/kit';
-import { assertBroadcastVisible } from './broadcast-visibility';
+import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
 
 function state(overrides: Record<string, unknown> = {}) {
 	return {

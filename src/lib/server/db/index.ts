@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
-import * as schema from './schema';
+import * as schema from '$lib/server/db/schema';
 
 let databaseUrl = process.env.DATABASE_URL;
 try {
@@ -30,3 +30,7 @@ process.once('sveltekit:shutdown', async () => {
 		// Already closed or shutdown deadline exceeded.
 	}
 });
+
+export * from './auth.schema';
+export * from './errors';
+export * from './schema';

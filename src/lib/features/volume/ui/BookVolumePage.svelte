@@ -1,0 +1,378 @@
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import type { BookVolumePageData } from '$lib/server/book-volume-page';
+	import type { LayoutPageData } from '$lib/server/layout-page';
+
+	type PageData = BookVolumePageData & LayoutPageData;
+	/* eslint-disable svelte/no-navigation-without-resolve */
+	import { afterNavigate, goto, replaceState as replaceShallowState } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { audioStore } from '$lib/features/audio-player';
+	import {
+		db,
+		type OfflineBook,
+		type OfflineBookmark,
+		type OfflineChapter,
+		type OfflineVolume
+	} from '$lib/features/offline-db';
+	import { useDexie } from '$lib/features/offline-db';
+	import { parseShareParams } from '$lib/shared/lib/share.js';
+	import { playChapter } from '$lib/features/services';
+	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
+	import { SegmentedControl, type SegmentedControlItem } from '$lib/shared/ui/segmented-control';
+	import {
+		Bookmark as BookmarkIcon,
+		Headphones,
+		Image as ImageIcon,
+		MessageSquare
+	} from '@lucide/svelte';
+	import { VolumeHeader } from '$lib/widgets/volume-header';
+	import { VolumeChaptersTab } from '$lib/widgets/volume-chapters-tab';
+	import { VolumeIllustrationsTab } from '$lib/widgets/volume-illustrations-tab';
+	import { VolumeBookmarksTab } from '$lib/widgets/volume-bookmarks-tab';
+	import { VolumeDiscussionPanel } from '$lib/widgets/volume-discussion-panel';
+	import { AdSlot } from '$lib/widgets/ad-banner';
+	import VolumeCompletionModal from '$lib/features/volume/ui/VolumeCompletionModal.svelte';
+	import { OpenGraphMeta, formatVolumeOgTitle } from '$lib/shared/ui/seo';
+	import { SvelteSet } from 'svelte/reactivity';
+	import { strings } from '$lib/shared/constants';
+	import { formatVolumeLabel } from '$lib/shared/lib/utils';
+	import {
+		resolveVolumeTab,
+		buildVolumeVersionOptions,
+		resolveVolumeChapters,
+		filterVisibleVolumes,
+		findNextVolume,
+		findLatestTelegramChapter,
+		pickVolumeVersion,
+		volumePageUrl,
+		resolveVolumeOgAudioUrl,
+		type VolumeTab
+	} from './page-parts';
+
+	let { data }: { data: PageData } = $props();
+
+	const queryTab = page.url.searchParams.get('tab');
+	let activeTab = $state<VolumeTab>(resolveVolumeTab(queryTab));
+
+	$effect(() => {
+		const next = resolveVolumeTab(page.url.searchParams.get('tab'));
+		if (next !== untrack(() => activeTab)) activeTab = next;
+	});
+	let selectedVersionId = $state(page.url.searchParams.get('version') ?? 'default');
+	let isCompletionModalOpen = $state(false);
+
+	const volumeQuery = useDexie(
+		() => db.volumes.get(data.volumeId),
+		() => undefined,
+		() => [data.volumeId]
+	);
+
+	const chaptersQuery = useDexie(
+		() => db.chapters.where('volumeId').equals(data.volumeId).sortBy('chapterNumber'),
+		() => [],
+		() => [data.volumeId]
+	);
+
+	const allBookVolumesQuery = useDexie(
+		() => db.volumes.where('bookId').equals(data.bookId).sortBy('sortOrder'),
+		() => [] as OfflineVolume[],
+		() => [data.bookId]
+	);
+
+	const bookQuery = useDexie(
+		() => db.books.get(data.bookId),
+		() => undefined,
+		() => [data.bookId]
+	);
+
+	const serverData = $derived(
+		data as typeof data & {
+			book?: OfflineBook;
+			volumes?: OfflineVolume[];
+			volume?: OfflineVolume;
+			chapters?: OfflineChapter[];
+		}
+	);
+	const volume = $derived(volumeQuery.data ?? serverData.volume);
+	const chapters = $derived(resolveVolumeChapters(chaptersQuery.data, serverData.chapters));
+	const volumeBookmarksQuery = useDexie(
+		() => {
+			const chapterIds = chapters.map((chapter) => chapter.id);
+			if (chapterIds.length === 0) return Promise.resolve([] as OfflineBookmark[]);
+			return db.bookmarks.where('chapterId').anyOf(chapterIds).toArray();
+		},
+		() => [] as OfflineBookmark[],
+		() => chapters.map((chapter) => chapter.id).join('|')
+	);
+	const book = $derived(bookQuery.data ?? serverData.book);
+	const isAdminViewer = $derived(Boolean((data as { isAdmin?: boolean }).isAdmin));
+	const allBookVolumes = $derived(
+		filterVisibleVolumes(
+			allBookVolumesQuery.data.length > 0 ? allBookVolumesQuery.data : (serverData.volumes ?? []),
+			isAdminViewer
+		)
+	);
+	const volumeBookmarks = $derived(volumeBookmarksQuery.data);
+	const audioVersions = $derived(data.audioVersions ?? []);
+	const chapterVersions = $derived(data.chapterVersions ?? []);
+	const chapterVersionLikes = $derived(data.chapterVersionLikes ?? []);
+	const versionOptions = $derived(buildVolumeVersionOptions(audioVersions, chapterVersions));
+	const versionSwitchItems = $derived<SegmentedControlItem[]>(
+		versionOptions.map((version) => ({
+			value: version.id,
+			label: version.label,
+			title: version.description || undefined
+		}))
+	);
+
+	const volumeTabItems = $derived<TabItem<VolumeTab>[]>([
+		{
+			value: 'chapters',
+			label: strings.volume.chaptersTab,
+			icon: Headphones,
+			count: chapters.length
+		},
+		{
+			value: 'bookmarks',
+			label: strings.volume.bookmarksTab,
+			icon: BookmarkIcon,
+			count: volumeBookmarks.length
+		},
+		{ value: 'illustrations', label: strings.volume.illustrationsTab, icon: ImageIcon },
+		{ value: 'comments', label: strings.volume.commentsTab, icon: MessageSquare }
+	]);
+
+	$effect(() => {
+		if (!versionOptions.some((version) => version.id === selectedVersionId)) {
+			selectedVersionId = 'default';
+		}
+	});
+
+	let lastWrittenUrl = $state(page.url.pathname + page.url.search + page.url.hash);
+	let urlSyncReady = $state(false);
+
+	// Wait until SvelteKit has completed the initial navigation before calling
+	// replaceState. Calling it from the first effect on a fresh deep link such as
+	// ?chapter=...&version=default crashes in the client router (G.$set).
+	afterNavigate(() => {
+		urlSyncReady = true;
+	});
+
+	$effect(() => {
+		if (!urlSyncReady) return;
+		const target = volumePageUrl(window.location.href, activeTab, selectedVersionId);
+		if (target === lastWrittenUrl) return;
+		lastWrittenUrl = target;
+		// Tab/version changes are client state. Update the query shallowly instead
+		// of running a full SvelteKit navigation and reloading the page data.
+		replaceShallowState(target, page.state);
+	});
+
+	// Handle deep links from bookmarks/history/downloads: ?chapter=...&version=...
+	let handledChapterAnchor = '';
+	$effect(() => {
+		if (chaptersQuery.isLoading || chapters.length === 0) return;
+		const chapterId =
+			page.url.searchParams.get('chapter') || page.url.hash.replace(/^#chapter-/, '');
+		const versionId = page.url.searchParams.get('version');
+		if (!chapterId) return;
+		if (versionId && versionOptions.some((version) => version.id === versionId)) {
+			selectedVersionId = versionId;
+		}
+		const key = chapterId + ':' + (versionId ?? selectedVersionId);
+		if (handledChapterAnchor === key) return;
+		handledChapterAnchor = key;
+		activeTab = 'chapters';
+		setTimeout(() => {
+			document.getElementById('chapter-' + chapterId)?.scrollIntoView({
+				behavior: 'smooth',
+				block: 'center'
+			});
+		}, 100);
+	});
+
+	// Handle `?ch={chapterId}&t={seconds}` URL query parameters on initial load
+	let handledUrlParamsForVolumeId: string | null = null;
+
+	$effect(() => {
+		if (chaptersQuery.isLoading || chapters.length === 0 || !volume) return;
+		if (handledUrlParamsForVolumeId === data.volumeId) return;
+
+		const { chapterId, timestamp, endTimestamp } = parseShareParams(page.url.searchParams);
+		if (!chapterId) return;
+
+		const targetIndex = chapters.findIndex((c) => c.id === chapterId);
+		if (targetIndex === -1) return;
+
+		handledUrlParamsForVolumeId = data.volumeId;
+		const targetChapter = chapters[targetIndex];
+		const seekTime = timestamp && timestamp > 0 ? timestamp : 0;
+		const requestedVersion = page.url.searchParams.get('version');
+		const targetVersionId = pickVolumeVersion(requestedVersion, versionOptions, selectedVersionId);
+		activeTab = 'chapters';
+
+		void playChapter({
+			chapterId: targetChapter.id,
+			versionId: targetVersionId,
+			position: seekTime,
+			chapter: targetChapter,
+			chapters,
+			volume,
+			book
+		});
+		if (endTimestamp && endTimestamp > seekTime) {
+			// A shared fragment stops at its end. The sleep timer uses minutes, so a
+			// fractional value maps exactly to the remaining fragment duration.
+			audioStore.startSleepTimer((endTimestamp - seekTime) / 60);
+		}
+	});
+
+	// Next volume in this book series
+	const nextVolume = $derived(findNextVolume(allBookVolumes, volume?.id));
+	const volumePositionLabel = $derived.by(() => {
+		if (!volume || allBookVolumes.length <= 1) return '';
+		const index = allBookVolumes.findIndex((item) => item.id === volume.id);
+		if (index === -1) return '';
+		return `${formatVolumeLabel(volume) || `Том ${index + 1}`} из ${allBookVolumes.length}`;
+	});
+
+	// Latest chapter of the volume that has a valid Telegram discussion post linked
+	const latestChapterWithTelegram = $derived(findLatestTelegramChapter(chapters));
+
+	// Track dismissed volume completions to prevent unwanted popup reappearance
+	const dismissedVolumeIds = new SvelteSet<string>();
+	let lastTriggeredCompletedAt = 0;
+
+	// Open completion modal ONLY when the last chapter of this volume actively finishes playing
+	$effect(() => {
+		const completedAt = audioStore.lastCompletedTrackAt;
+		if (!completedAt || completedAt <= lastTriggeredCompletedAt) return;
+		lastTriggeredCompletedAt = completedAt;
+
+		if (chapters.length === 0) return;
+		const lastChapter = chapters[chapters.length - 1];
+
+		if (
+			audioStore.lastCompletedTrackId === lastChapter.id &&
+			!dismissedVolumeIds.has(data.volumeId)
+		) {
+			isCompletionModalOpen = true;
+		}
+	});
+
+	async function handlePlayNextVolume() {
+		if (!nextVolume) return;
+		dismissedVolumeIds.add(data.volumeId);
+		isCompletionModalOpen = false;
+		await goto(resolve(`/books/${data.bookId}/${nextVolume.id}`));
+	}
+
+	const ogTitle = $derived(formatVolumeOgTitle(volume?.title, book?.title, strings.common.appName));
+
+	const audioOgUrl = $derived(
+		resolveVolumeOgAudioUrl(audioStore.currentTrack, volume?.id, chapters)
+	);
+</script>
+
+<OpenGraphMeta
+	title={ogTitle}
+	description={volume?.description || strings.books.volumeFallbackDescription}
+	image={volume?.coverUrl}
+	type="music.album"
+	audio={audioOgUrl}
+/>
+
+<div class="layout-content mx-auto max-w-5xl py-4 md:py-8">
+	<!-- Volume header -->
+	<VolumeHeader
+		{volume}
+		{chapters}
+		{book}
+		positionLabel={volumePositionLabel}
+		bookId={data.bookId}
+		isLoading={volumeQuery.isLoading}
+		{chapterVersions}
+		serverProgress={data.serverProgress}
+	/>
+
+	<!-- Volume tab navigation: Chapters / Illustrations / Discussion -->
+	<div class="mb-5 flex flex-col gap-2.5 lg:flex-row lg:items-center" data-guide="volume-tabs">
+		<Tabs
+			bind:value={activeTab}
+			items={volumeTabItems}
+			ariaLabel="Разделы тома"
+			class="order-1 min-w-0 lg:flex-1"
+		/>
+		{#if versionOptions.length > 1}
+			<SegmentedControl
+				items={versionSwitchItems}
+				bind:value={selectedVersionId}
+				ariaLabel={strings.books.voiceVersionAria}
+				class="order-2 w-full lg:w-auto lg:shrink-0"
+			/>
+		{/if}
+	</div>
+
+	<!-- Tab 1: Chapters -->
+	{#if activeTab === 'chapters'}
+		<div class="outline-none">
+			<VolumeChaptersTab
+				{volume}
+				{chapters}
+				bookId={data.bookId}
+				isLoading={chaptersQuery.isLoading}
+				{selectedVersionId}
+				{chapterVersions}
+				{chapterVersionLikes}
+				serverProgress={data.serverProgress}
+			/>
+		</div>
+	{:else if activeTab === 'bookmarks'}
+		<!-- Tab 2: Bookmarks -->
+		<div class="outline-none">
+			<VolumeBookmarksTab
+				bookmarks={volumeBookmarks}
+				{chapters}
+				{volume}
+				{book}
+				{chapterVersions}
+			/>
+		</div>
+	{:else if activeTab === 'illustrations'}
+		<!-- Tab 3: Illustrations -->
+		<div class="outline-none">
+			<VolumeIllustrationsTab
+				volumeId={data.volumeId}
+				{chapters}
+				illustrations={data.illustrations}
+				{selectedVersionId}
+				canSubmitTimecodes={Boolean(data.canSubmitTimecodes)}
+				timings={data.chapterIllustrationTimings}
+				serverProgress={data.serverProgress}
+			/>
+		</div>
+	{:else if activeTab === 'comments'}
+		<!-- Tab 4: Volume Discussion -->
+		<div class="outline-none">
+			<VolumeDiscussionPanel
+				active={activeTab === 'comments'}
+				chapter={latestChapterWithTelegram}
+			/>
+		</div>
+	{/if}
+	<div class="mt-8">
+		<AdSlot placement="volume_below_chapters" />
+	</div>
+</div>
+
+<!-- Volume completion modal -->
+<VolumeCompletionModal
+	bind:open={isCompletionModalOpen}
+	currentVolume={volume}
+	{nextVolume}
+	support={data.support}
+	completionAudio={data.completionAudio}
+	onPlayNextVolume={handlePlayNextVolume}
+/>

@@ -3,15 +3,15 @@ import {
 	buildBroadcastSequentialTimeline,
 	getBroadcastTimelineItems,
 	type BroadcastState
-} from '$lib/broadcasts/domain';
+} from '$lib/entities/broadcast';
 import {
 	broadcastIllustrationProgramTimeForLocal,
 	buildBroadcastIllustration,
 	type BroadcastIllustration
-} from '$lib/broadcasts/illustrations';
-import { buildBroadcastReplayTimeline } from '$lib/broadcasts/replay';
+} from '$lib/entities/broadcast';
+import { buildBroadcastReplayTimeline } from '$lib/entities/broadcast';
 import { getChapterIllustrationMoments } from '$lib/server/moments';
-import { loadBroadcastState } from './broadcast-state';
+import { loadBroadcastState } from '$lib/server/broadcast-state';
 
 export async function getChapterIllustrations(chapterId: string, versionId = 'default') {
 	return getChapterIllustrationMoments(chapterId, versionId);

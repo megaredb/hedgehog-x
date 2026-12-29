@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
-import { books } from '$lib/server/db/schema';
+import { books } from '$lib/server/db';
 import { desc } from 'drizzle-orm';
 
 export async function GET() {

@@ -20,6 +20,7 @@ declare global {
 				discordAvatar?: string | null;
 				discordUsername?: string | null;
 				timecodeAccess?: string | null;
+				guideCompletedAt?: Date | null;
 			};
 			session?: Session;
 		}

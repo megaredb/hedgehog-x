@@ -1,13 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import {
-	audioVersions,
-	books,
-	chapterAudioVersions,
-	chapters,
-	volumes
-} from '$lib/server/db/schema';
-import type { PickerBook } from '$lib/components/broadcasts/chapter-picker-search';
+import { audioVersions, books, chapterAudioVersions, chapters, volumes } from '$lib/server/db';
+import type { PickerBook } from '$lib/shared/types';
 
 /** Published catalog for the chapter multi-select dialog (same shape as the pre-start editor). */
 export async function loadBroadcastPickerLibrary(): Promise<PickerBook[]> {
@@ -22,6 +16,7 @@ export async function loadBroadcastPickerLibrary(): Promise<PickerBook[]> {
 				bookId: volumes.bookId,
 				title: volumes.title,
 				volumeNumber: volumes.volumeNumber,
+				sortOrder: volumes.sortOrder,
 				coverUrl: volumes.coverUrl,
 				displayLabel: volumes.displayLabel,
 				badgeLabel: volumes.badgeLabel

@@ -1,6 +1,6 @@
-import { db } from './index';
-import { books, volumes, chapters, illustrations } from './schema';
-import { createLogger } from '../../logger';
+import { db } from '$lib/server/db';
+import { books, volumes, chapters, illustrations } from '$lib/server/db/schema';
+import { createLogger } from '$lib/shared/lib/logger';
 
 const log = createLogger('DB:Seed');
 

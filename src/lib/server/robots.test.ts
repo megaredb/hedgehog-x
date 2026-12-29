@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRobotsTxt } from './robots';
+import { buildRobotsTxt } from '$lib/server/robots';
 
 test('blocks indexing when DISALLOW_INDEXING is enabled', () => {
 	assert.equal(

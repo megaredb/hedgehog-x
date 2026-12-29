@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_BOOKS, ensureDefaultBooks } from './seed';
+import { DEFAULT_BOOKS, ensureDefaultBooks } from '$lib/server/db/seed';
 
 describe('Database Seed Service', () => {
 	test('содержит обязательные книги mushoku_tensei и overlord', () => {

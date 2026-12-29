@@ -6,10 +6,10 @@ import {
 	subscriptionPriceNotices,
 	subscriptionSettings,
 	subscriptions
-} from '$lib/server/db/schema';
-import { DEFAULT_PRICE_PER_DAY_RUB } from '$lib/subscriptions/domain';
-import { getActiveSubscriberIds } from './reports';
-import { repriceRemainingMs } from '$lib/subscriptions/domain';
+} from '$lib/server/db';
+import { DEFAULT_PRICE_PER_DAY_RUB } from '$lib/entities/subscription';
+import { getActiveSubscriberIds } from '$lib/server/subscriptions/reports';
+import { repriceRemainingMs } from '$lib/entities/subscription';
 
 export type PriceScope = 'all' | 'new';
 

@@ -1,5 +1,5 @@
 import { env } from '$env/dynamic/private';
-import { createLogger } from '$lib/logger';
+import { createLogger } from '$lib/shared/lib/logger';
 
 const log = createLogger('DiscordApi');
 const API_BASE = (env.DISCORD_API_BASE_URL?.trim() || 'https://discord.com/api/v10').replace(

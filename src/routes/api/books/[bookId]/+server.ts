@@ -5,9 +5,9 @@ import {
 	audioVersions,
 	chapterAudioVersions,
 	chapterMoments
-} from '$lib/server/db/schema';
+} from '$lib/server/db';
 import { asc, inArray, count } from 'drizzle-orm';
-import { createHash } from 'node:crypto';
+import { createBooksConditionalResponse } from '../_lib/etag';
 
 export const GET = async ({ params, request }) => {
 	const { bookId } = params;
@@ -109,26 +109,6 @@ export const GET = async ({ params, request }) => {
 	};
 
 	const payloadString = JSON.stringify(responsePayload);
-	const etag = `W/"${createHash('sha1').update(payloadString).digest('hex')}"`;
 
-	// Check client If-None-Match ETag header
-	const clientEtag = request.headers.get('if-none-match');
-	if (clientEtag === etag) {
-		return new Response(null, {
-			status: 304,
-			headers: {
-				ETag: etag,
-				'Cache-Control': 'public, max-age=0, must-revalidate'
-			}
-		});
-	}
-
-	return new Response(payloadString, {
-		status: 200,
-		headers: {
-			'Content-Type': 'application/json',
-			ETag: etag,
-			'Cache-Control': 'public, max-age=0, must-revalidate'
-		}
-	});
+	return createBooksConditionalResponse(payloadString, request);
 };

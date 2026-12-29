@@ -1,5 +1,5 @@
 import { relations } from 'drizzle-orm';
-import { pgTable, text, timestamp, boolean, index } from 'drizzle-orm/pg-core';
+import { pgTable, text, timestamp, boolean, index, integer } from 'drizzle-orm/pg-core';
 
 export const user = pgTable('user', {
 	id: text('id').primaryKey(),
@@ -21,12 +21,15 @@ export const user = pgTable('user', {
 	// Discord provider details
 	discordAvatar: text('discord_avatar'),
 	discordUsername: text('discord_username'),
+	// Set once the user has reached the last guide step; never cleared.
+	guideCompletedAt: timestamp('guide_completed_at'),
 	// User role: 'user' | 'admin' | 'author'
 	role: text('role').default('user').notNull(),
 	// Community timecode submission permission: 'default' | 'whitelist' | 'blacklist'
 	timecodeAccess: text('timecode_access').default('default').notNull(),
 	includeInStats: boolean('include_in_stats').default(true).notNull(),
 	showInDonorsList: boolean('show_in_donors_list').default(true).notNull(),
+	anonymousInDonorsList: boolean('anonymous_in_donors_list').default(false).notNull(),
 	showDonationAmount: boolean('show_donation_amount').default(false).notNull()
 });
 
@@ -92,9 +95,33 @@ export const verification = pgTable(
 	(table) => [index('verification_identifier_idx').on(table.identifier)]
 );
 
+export const passkey = pgTable(
+	'passkey',
+	{
+		id: text('id').primaryKey(),
+		name: text('name'),
+		publicKey: text('public_key').notNull(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		credentialID: text('credential_id').notNull(),
+		counter: integer('counter').notNull().default(0),
+		deviceType: text('device_type').notNull(),
+		backedUp: boolean('backed_up').notNull().default(false),
+		transports: text('transports'),
+		createdAt: timestamp('created_at').defaultNow().notNull(),
+		aaguid: text('aaguid')
+	},
+	(table) => [
+		index('passkey_userId_idx').on(table.userId),
+		index('passkey_credentialID_idx').on(table.credentialID)
+	]
+);
+
 export const userRelations = relations(user, ({ many }) => ({
 	sessions: many(session),
-	accounts: many(account)
+	accounts: many(account),
+	passkeys: many(passkey)
 }));
 
 export const sessionRelations = relations(session, ({ one }) => ({
@@ -107,6 +134,13 @@ export const sessionRelations = relations(session, ({ one }) => ({
 export const accountRelations = relations(account, ({ one }) => ({
 	user: one(user, {
 		fields: [account.userId],
+		references: [user.id]
+	})
+}));
+
+export const passkeyRelations = relations(passkey, ({ one }) => ({
+	user: one(user, {
+		fields: [passkey.userId],
 		references: [user.id]
 	})
 }));

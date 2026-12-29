@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isUniqueViolation } from './errors';
+import { isUniqueViolation } from '$lib/server/db/errors';
 
 test('detects a direct PostgreSQL unique violation', () => {
 	assert.equal(isUniqueViolation({ code: '23505' }), true);

@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { safeFeedbackTarget } from './feedback';
-import { DEFAULT_FEEDBACK_URL } from '$lib/types/site';
+import { safeFeedbackTarget } from '$lib/server/feedback';
+import { DEFAULT_FEEDBACK_URL } from '$lib/shared/types/site';
 
 describe('feedback redirect target', () => {
 	it('accepts http, https and telegram links', () => {

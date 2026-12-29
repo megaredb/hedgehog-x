@@ -1,8 +1,8 @@
 import { and, eq, exists, ilike, or, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { broadcastItems, broadcasts } from '$lib/server/db/schema';
-import type { BroadcastState } from '$lib/broadcasts/domain';
-import type { BroadcastListItemSnapshot } from '$lib/broadcasts/list';
+import { broadcastItems, broadcasts } from '$lib/server/db';
+import type { BroadcastState } from '$lib/entities/broadcast';
+import type { BroadcastListItemSnapshot } from '$lib/entities/broadcast';
 
 /**
  * Ordered snapshot of broadcast_items for one broadcast, aggregated inside a scalar

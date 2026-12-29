@@ -20,7 +20,7 @@ import {
 } from '$lib/server/broadcasts';
 import { isAdminRole } from '$lib/server/admin';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
-import { chatReactionCutoff } from '$lib/broadcasts/chat-view';
+import { chatReactionCutoff } from '$lib/entities/broadcast';
 import { listHostBookmarksForBroadcastItems } from '$lib/server/broadcast-bookmarks';
 import type { RequestHandler } from './$types';
 

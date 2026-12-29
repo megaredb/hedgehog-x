@@ -1,11 +1,11 @@
-import { and, asc, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { broadcastListeners, broadcastViews } from '$lib/server/db/schema';
-import { user } from '$lib/server/db/auth.schema';
-import { resolveUserAvatarSrc } from '$lib/user-avatar';
-import { sanitizeDisplayName } from '$lib/utils/display-name';
-import { getBroadcastSubscriptionFlags } from './broadcast-access';
-import { setBoundedCache } from './broadcast-cache';
+import { broadcastListeners, broadcastMessages, broadcastViews } from '$lib/server/db';
+import { user } from '$lib/server/db';
+import { resolveUserAvatarSrc } from '$lib/shared/lib/user-avatar';
+import { sanitizeDisplayName } from '$lib/shared/lib/utils';
+import { getBroadcastSubscriptionFlags, hasBroadcastAccess } from '$lib/server/broadcast-access';
+import { setBoundedCache } from '$lib/server/broadcast-cache';
 
 function mapParticipantRow(
 	row: {
@@ -97,6 +97,28 @@ export async function activeBroadcastParticipants(
 	return rows.map((row) => mapParticipantRow(row, premiumByUser.get(row.id) ?? false));
 }
 
+type ParticipantViewer = { id: string; role?: string | null };
+
+/**
+ * Participant lists expose account names/avatars, so they follow the same
+ * broadcast access gate as `/api/broadcasts/[id]/state` (hasBroadcastAccess).
+ * Guests and signed-in users without access get an empty list; the aggregate
+ * listener count stays available to everyone.
+ */
+export async function activeBroadcastParticipantsForViewer(
+	currentUser: ParticipantViewer | null | undefined,
+	broadcastId: string,
+	now = new Date(),
+	deps: {
+		hasAccess?: (user: ParticipantViewer) => Promise<boolean>;
+		loadParticipants?: (broadcastId: string, now?: Date) => Promise<BroadcastParticipant[]>;
+	} = {}
+): Promise<BroadcastParticipant[]> {
+	if (!currentUser) return [];
+	if (!(await (deps.hasAccess ?? hasBroadcastAccess)(currentUser))) return [];
+	return (deps.loadParticipants ?? activeBroadcastParticipants)(broadcastId, now);
+}
+
 export async function broadcastViewerParticipants(
 	broadcastId: string
 ): Promise<BroadcastParticipant[]> {
@@ -128,6 +150,75 @@ export async function broadcastViewerParticipants(
 		.limit(100);
 	const premiumByUser = await getBroadcastSubscriptionFlags(rows.map((row) => row.id));
 	return rows.map((row) => mapParticipantRow(row, premiumByUser.get(row.id) ?? false));
+}
+
+/**
+ * Everyone who may be @mentioned in this broadcast's chat: current participants,
+ * people who already left (listeners and views remain in history) and message authors.
+ */
+export async function broadcastMentionableParticipants(
+	broadcastId: string
+): Promise<BroadcastParticipant[]> {
+	const byId = new Map<string, BroadcastParticipant>();
+	for (const participant of await broadcastViewerParticipants(broadcastId)) {
+		byId.set(participant.id, participant);
+	}
+	const participantColumns = {
+		id: user.id,
+		name: user.name,
+		role: user.role,
+		customName: user.customName,
+		image: user.image,
+		customAvatar: user.customAvatar,
+		telegramAvatar: user.telegramAvatar,
+		discordAvatar: user.discordAvatar
+	};
+	const [listenerRows, authorRows] = await Promise.all([
+		db
+			.select(participantColumns)
+			.from(broadcastListeners)
+			.innerJoin(user, eq(user.id, broadcastListeners.userId))
+			.where(eq(broadcastListeners.broadcastId, broadcastId))
+			.groupBy(
+				user.id,
+				user.name,
+				user.role,
+				user.customName,
+				user.image,
+				user.customAvatar,
+				user.telegramAvatar,
+				user.discordAvatar
+			)
+			.limit(200),
+		db
+			.select(participantColumns)
+			.from(broadcastMessages)
+			.innerJoin(user, eq(user.id, broadcastMessages.userId))
+			.where(
+				and(
+					eq(broadcastMessages.broadcastId, broadcastId),
+					isNotNull(broadcastMessages.userId),
+					isNull(broadcastMessages.deletedAt)
+				)
+			)
+			.groupBy(
+				user.id,
+				user.name,
+				user.role,
+				user.customName,
+				user.image,
+				user.customAvatar,
+				user.telegramAvatar,
+				user.discordAvatar
+			)
+			.limit(200)
+	]);
+	const extraRows = [...listenerRows, ...authorRows].filter((row) => !byId.has(row.id));
+	const premium = await getBroadcastSubscriptionFlags([...new Set(extraRows.map((row) => row.id))]);
+	for (const row of extraRows) {
+		byId.set(row.id, mapParticipantRow(row, premium.get(row.id) ?? false));
+	}
+	return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, 'ru')).slice(0, 200);
 }
 
 export async function touchListener(

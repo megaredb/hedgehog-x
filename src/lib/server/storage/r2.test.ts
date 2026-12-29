@@ -18,7 +18,7 @@ import {
 	isSafeMultipartKey,
 	resolveMultipartTarget,
 	StorageValidationError
-} from './r2';
+} from '$lib/server/storage/r2';
 
 const r2Configured = Boolean(process.env.R2_ACCESS_KEY_ID && process.env.R2_BUCKET_NAME);
 const testUploadDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hedgehog-uploads-'));

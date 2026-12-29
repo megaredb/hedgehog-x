@@ -1,5 +1,5 @@
 import { db } from '$lib/server/db';
-import { books, volumes } from '$lib/server/db/schema';
+import { books, volumes } from '$lib/server/db';
 import { eq } from 'drizzle-orm';
 import { publicOrigin } from '$lib/server/public-origin';
 import type { RequestHandler } from './$types';

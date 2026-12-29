@@ -1,11 +1,11 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { listeningHeatmapBuckets, listeningSessions } from '$lib/server/db/schema';
+import { listeningHeatmapBuckets, listeningSessions } from '$lib/server/db';
 import {
 	MOST_REPLAYED_BUCKET_COUNT,
 	MOST_REPLAYED_MIN_SESSIONS,
 	normalizeMostReplayedScores
-} from '$lib/analytics/most-replayed';
+} from '$lib/entities/analytics';
 
 export interface MostReplayedResult {
 	buckets: number[] | null;

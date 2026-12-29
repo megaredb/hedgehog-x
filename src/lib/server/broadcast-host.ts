@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import {
 	books,
@@ -7,25 +7,47 @@ import {
 	broadcasts,
 	chapters,
 	volumes
-} from '$lib/server/db/schema';
-import { MAX_BROADCAST_ITEMS } from '$lib/broadcasts/playlist';
-import { resolveBroadcastProgramOrder } from '$lib/broadcasts/program-reorder';
-import { getBroadcastIllustrations } from './broadcast-illustrations';
+} from '$lib/server/db';
+import { MAX_BROADCAST_ITEMS } from '$lib/entities/broadcast';
+import { resolveBroadcastProgramOrder } from '$lib/entities/broadcast';
+import { getBroadcastIllustrations } from '$lib/server/broadcast-illustrations';
 import {
 	broadcastPlaybackPosition,
-	broadcastProgramTime,
 	normalizeBroadcastPlaybackRate,
 	normalizeSlowModeSeconds,
 	sortBroadcastPlaylist,
 	type BroadcastPlaylistItem,
 	type BroadcastState,
 	type ChatSlowModeSeconds
-} from '$lib/broadcasts/domain';
+} from '$lib/entities/broadcast';
 import {
+	closeOpenBroadcastSegment,
 	invalidateActiveBroadcastCache,
 	loadBroadcastState,
 	syncBroadcast
-} from './broadcast-state';
+} from '$lib/server/broadcast-state';
+
+interface HostPlaybackUndoSnapshot {
+	previousCurrentItemId: string | null;
+	previousPlaybackPositionSeconds: number | null;
+	previousPlaybackPlaying: boolean;
+	previousPlaybackUpdatedAt: Date | null;
+	previousOpenSegmentIds: string[];
+	insertedSegmentId: string | null;
+	createdAt: number;
+}
+
+/** Latest successful host seek/switch per broadcast, for the 6-second undo window. */
+const hostPlaybackUndo = new Map<string, HostPlaybackUndoSnapshot>();
+const HOST_PLAYBACK_UNDO_TTL_MS = 60_000;
+
+function rememberHostPlaybackUndo(id: string, snapshot: HostPlaybackUndoSnapshot): void {
+	if (hostPlaybackUndo.size >= 500 && !hostPlaybackUndo.has(id)) {
+		const oldest = hostPlaybackUndo.keys().next().value;
+		if (oldest !== undefined) hostPlaybackUndo.delete(oldest);
+	}
+	hostPlaybackUndo.set(id, snapshot);
+}
 
 export async function setBroadcastSlowMode(id: string, seconds: ChatSlowModeSeconds | number) {
 	const normalized = normalizeSlowModeSeconds(seconds);
@@ -56,45 +78,117 @@ async function applyHostPlaybackChange(
 	playing: boolean
 ): Promise<BroadcastState | null> {
 	const clamped = clampHostPlaybackPosition(positionSeconds, item.durationSeconds);
-	if (state.startedAt && !state.endedAt) {
-		const programSeconds = broadcastProgramTime(state.startedAt, now) ?? 0;
-		const hasOpenSegment = state.segments.some((segment) => segment.programEndSeconds === null);
-		if (hasOpenSegment) {
-			const rawPosition =
-				broadcastPlaybackPosition(state, now) ?? state.playbackPositionSeconds ?? 0;
-			const audioEndSeconds = Math.max(0, Math.min(state.durationSeconds, rawPosition));
-			await db
+	let undoSnapshot: HostPlaybackUndoSnapshot | null = null;
+	const updated = await db.transaction(async (tx) => {
+		const [locked] = await tx
+			.select({ id: broadcasts.id })
+			.from(broadcasts)
+			.where(eq(broadcasts.id, state.id))
+			.for('update')
+			.limit(1);
+		if (!locked) return false;
+		const current = (await loadBroadcastState(state.id, tx)) ?? state;
+		if (current.startedAt && !current.endedAt) {
+			const previousOpenSegmentIds = current.segments
+				.filter((segment) => segment.programEndSeconds === null)
+				.map((segment) => segment.id);
+			const { programSeconds } = await closeOpenBroadcastSegment(current, now, tx);
+			let insertedSegmentId: string | null = null;
+			if (playing) {
+				const inserted = await tx
+					.insert(broadcastTimelineSegments)
+					.values({
+						broadcastId: state.id,
+						itemId: item.id,
+						programStartSeconds: programSeconds,
+						audioStartSeconds: clamped,
+						playbackRate: normalizeBroadcastPlaybackRate(current.playbackRate)
+					})
+					.onConflictDoNothing()
+					.returning({ id: broadcastTimelineSegments.id });
+				insertedSegmentId = inserted[0]?.id ?? null;
+			}
+			undoSnapshot = {
+				previousCurrentItemId: current.currentItemId,
+				previousPlaybackPositionSeconds: current.playbackPositionSeconds,
+				previousPlaybackPlaying: current.playbackPlaying,
+				previousPlaybackUpdatedAt: current.playbackUpdatedAt,
+				previousOpenSegmentIds,
+				insertedSegmentId,
+				createdAt: now.getTime()
+			};
+		}
+		await tx
+			.update(broadcasts)
+			.set({
+				currentItemId: item.id,
+				playbackPositionSeconds: clamped,
+				playbackUpdatedAt: now,
+				playbackPlaying: Boolean(playing),
+				updatedAt: now
+			})
+			.where(eq(broadcasts.id, state.id));
+		return true;
+	});
+	if (!updated) return null;
+	if (undoSnapshot) rememberHostPlaybackUndo(state.id, undoSnapshot);
+	invalidateActiveBroadcastCache(state.id);
+	return loadBroadcastState(state.id);
+}
+
+/** Reverts the latest host seek/switch if it is still inside the undo window. */
+export async function undoLastBroadcastHostPlayback(
+	id: string,
+	now = new Date()
+): Promise<BroadcastState | null> {
+	const snapshot = hostPlaybackUndo.get(id);
+	if (!snapshot) return null;
+	if (now.getTime() - snapshot.createdAt > HOST_PLAYBACK_UNDO_TTL_MS) {
+		hostPlaybackUndo.delete(id);
+		return null;
+	}
+	const reverted = await db.transaction(async (tx) => {
+		const [locked] = await tx
+			.select({ id: broadcasts.id })
+			.from(broadcasts)
+			.where(eq(broadcasts.id, id))
+			.for('update')
+			.limit(1);
+		if (!locked) return false;
+		const current = await loadBroadcastState(id, tx);
+		if (!current || current.endedAt) return false;
+		if (snapshot.insertedSegmentId) {
+			await tx
+				.delete(broadcastTimelineSegments)
+				.where(eq(broadcastTimelineSegments.id, snapshot.insertedSegmentId));
+		}
+		if (snapshot.previousOpenSegmentIds.length > 0) {
+			await tx
 				.update(broadcastTimelineSegments)
-				.set({ programEndSeconds: programSeconds, audioEndSeconds })
+				.set({ programEndSeconds: null, audioEndSeconds: null })
 				.where(
 					and(
-						eq(broadcastTimelineSegments.broadcastId, state.id),
-						isNull(broadcastTimelineSegments.programEndSeconds)
+						eq(broadcastTimelineSegments.broadcastId, id),
+						inArray(broadcastTimelineSegments.id, snapshot.previousOpenSegmentIds)
 					)
 				);
 		}
-		if (playing) {
-			await db.insert(broadcastTimelineSegments).values({
-				broadcastId: state.id,
-				itemId: item.id,
-				programStartSeconds: programSeconds,
-				audioStartSeconds: clamped,
-				playbackRate: normalizeBroadcastPlaybackRate(state.playbackRate)
-			});
-		}
-	}
-	await db
-		.update(broadcasts)
-		.set({
-			currentItemId: item.id,
-			playbackPositionSeconds: clamped,
-			playbackUpdatedAt: now,
-			playbackPlaying: Boolean(playing),
-			updatedAt: now
-		})
-		.where(eq(broadcasts.id, state.id));
-	invalidateActiveBroadcastCache(state.id);
-	return loadBroadcastState(state.id);
+		await tx
+			.update(broadcasts)
+			.set({
+				currentItemId: snapshot.previousCurrentItemId,
+				playbackPositionSeconds: snapshot.previousPlaybackPositionSeconds,
+				playbackPlaying: snapshot.previousPlaybackPlaying,
+				playbackUpdatedAt: snapshot.previousPlaybackUpdatedAt,
+				updatedAt: now
+			})
+			.where(eq(broadcasts.id, id));
+		return true;
+	});
+	if (!reverted) return null;
+	hostPlaybackUndo.delete(id);
+	invalidateActiveBroadcastCache(id);
+	return loadBroadcastState(id);
 }
 
 /** Host-only playback control for subscriber broadcasts. */
@@ -324,50 +418,57 @@ export async function setBroadcastPlaybackRate(
 	if (Math.abs(normalizeBroadcastPlaybackRate(state.playbackRate) - normalized) < 0.0001) {
 		return state;
 	}
-	const currentItem = state.items.find((item) => item.id === state.currentItemId) ?? state.items[0];
-	if (!currentItem) {
-		await db
+	const updated = await db.transaction(async (tx) => {
+		const [locked] = await tx
+			.select({ id: broadcasts.id })
+			.from(broadcasts)
+			.where(eq(broadcasts.id, id))
+			.for('update')
+			.limit(1);
+		if (!locked) return false;
+		const current = (await loadBroadcastState(id, tx)) ?? state;
+		if (current.endedAt) return false;
+		if (Math.abs(normalizeBroadcastPlaybackRate(current.playbackRate) - normalized) < 0.0001) {
+			return true;
+		}
+		const currentItem =
+			current.items.find((item) => item.id === current.currentItemId) ?? current.items[0];
+		if (!currentItem) {
+			await tx
+				.update(broadcasts)
+				.set({ playbackRate: normalized, updatedAt: now })
+				.where(eq(broadcasts.id, id));
+			return true;
+		}
+		const rawPosition =
+			broadcastPlaybackPosition(current, now) ?? current.playbackPositionSeconds ?? 0;
+		const clamped = clampHostPlaybackPosition(rawPosition, currentItem.durationSeconds);
+		const { programSeconds } = await closeOpenBroadcastSegment(current, now, tx);
+		if (current.playbackPlaying) {
+			await tx
+				.insert(broadcastTimelineSegments)
+				.values({
+					broadcastId: id,
+					itemId: currentItem.id,
+					programStartSeconds: programSeconds,
+					audioStartSeconds: clamped,
+					playbackRate: normalized
+				})
+				.onConflictDoNothing();
+		}
+		await tx
 			.update(broadcasts)
-			.set({ playbackRate: normalized, updatedAt: now })
+			.set({
+				playbackRate: normalized,
+				playbackPositionSeconds: clamped,
+				playbackUpdatedAt: now,
+				playbackPlaying: current.playbackPlaying,
+				updatedAt: now
+			})
 			.where(eq(broadcasts.id, id));
-		invalidateActiveBroadcastCache(id);
-		return loadBroadcastState(id);
-	}
-	const programSeconds = broadcastProgramTime(state.startedAt, now) ?? 0;
-	const rawPosition = broadcastPlaybackPosition(state, now) ?? state.playbackPositionSeconds ?? 0;
-	const clamped = clampHostPlaybackPosition(rawPosition, currentItem.durationSeconds);
-	const hasOpenSegment = state.segments.some((segment) => segment.programEndSeconds === null);
-	if (hasOpenSegment) {
-		const audioEndSeconds = Math.max(0, Math.min(state.durationSeconds, rawPosition));
-		await db
-			.update(broadcastTimelineSegments)
-			.set({ programEndSeconds: programSeconds, audioEndSeconds })
-			.where(
-				and(
-					eq(broadcastTimelineSegments.broadcastId, id),
-					isNull(broadcastTimelineSegments.programEndSeconds)
-				)
-			);
-	}
-	if (state.playbackPlaying) {
-		await db.insert(broadcastTimelineSegments).values({
-			broadcastId: id,
-			itemId: currentItem.id,
-			programStartSeconds: programSeconds,
-			audioStartSeconds: clamped,
-			playbackRate: normalized
-		});
-	}
-	await db
-		.update(broadcasts)
-		.set({
-			playbackRate: normalized,
-			playbackPositionSeconds: clamped,
-			playbackUpdatedAt: now,
-			playbackPlaying: state.playbackPlaying,
-			updatedAt: now
-		})
-		.where(eq(broadcasts.id, id));
+		return true;
+	});
+	if (!updated) return null;
 	invalidateActiveBroadcastCache(id);
 	return loadBroadcastState(id);
 }

@@ -9,12 +9,12 @@ import {
 	illustrations,
 	momentSubmissions,
 	volumes
-} from '$lib/server/db/schema';
+} from '$lib/server/db';
 import { loadFeatureSettings } from '$lib/server/site-settings';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { isTrustedRequest } from '$lib/server/request-origin';
-import { canUserSubmitTimecodes } from '$lib/moments/access';
-import { normalizeVersionId } from '$lib/audio-version';
+import { canUserSubmitTimecodes } from '$lib/entities/moment';
+import { normalizeVersionId } from '$lib/entities/audio';
 import { createRateLimiter } from '$lib/server/rate-limit';
 import { requireJsonBody } from '$lib/server/validation';
 import type { RequestHandler } from './$types';

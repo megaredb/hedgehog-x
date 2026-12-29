@@ -4,7 +4,7 @@ import {
 	isImportantNotificationKind,
 	isNotificationCategory,
 	type NotificationCategory
-} from '$lib/notifications/kinds';
+} from '$lib/entities/notification';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ locals, url }) => {

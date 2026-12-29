@@ -1,7 +1,11 @@
 import { asc, count, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { appErrorLogs } from '$lib/server/db/schema';
-import { normalizeErrorLogInput, type ErrorLogLevel, type ErrorLogSource } from './error-log-utils';
+import { appErrorLogs } from '$lib/server/db';
+import {
+	normalizeErrorLogInput,
+	type ErrorLogLevel,
+	type ErrorLogSource
+} from '$lib/server/error-log-utils';
 
 const MAX_RETAINED_ERROR_ROWS = 2000;
 

@@ -157,7 +157,7 @@ publishAfterEnd` — publishedAt; иначе запись недоступна; 
 - **Программа:** `broadcast_items` — упорядоченный список глав (`position`) со
   снимком метаданных/аудио и `version_id` у каждого item; `broadcasts.chapter_id`
   и `version_id` дублируют первую главу, `current_item_id` — текущий item.
-  Редактор `/broadcasts/new` шлёт hidden `items` JSON `[{chapterId,versionId}]`
+  Редактор `/broadcasts?create=1` шлёт hidden `items` JSON `[{chapterId,versionId}]`
   (до 100, fallback старых `chapterId/versionId`), валидирует published
   главы/тома и версии; update переиспользует id существующих строк и не меняет
   программу, если на её items уже ссылаются `broadcast_timeline_segments`.
@@ -182,9 +182,9 @@ publishAfterEnd` — publishedAt; иначе запись недоступна; 
   паузы, остаются в истории с привязкой к program time. Плеер режет сегмент на
   `audioEndSeconds`, а общая шкала показывает таймкод, главу и локальное время
   во всплывающей подсказке; клик по времени переключает время эфира ↔ время
-  главы в LIVE и replay. Если у replay есть записанные сегменты, его длина
-  заканчивается на последнем реальном сегменте, без пустого хвоста от
-  незаигранных глав.
+  главы в LIVE и replay. У завершённого эфира длина replay равна endedAt − startedAt
+  (времени эфира с паузами), но не меньше конца последнего реального сегмента;
+  хвост по расписанию без фактического эфира не добавляется.
 - **Своя трансляция:** подписчик (или любой авторизованный при
   `broadcastCreateAll`) создаёт эфир на опубликованной главе (`host_user_id`),
   одна активная/запланированная, старт до +30 дней, до 3 в день; может начать
@@ -236,7 +236,7 @@ publishAfterEnd` — publishedAt; иначе запись недоступна; 
   не рендерятся, broadcast-трек закрывается из audioStore. Вложения `sticker_id`/`gif_id`.
 - **Каталог ассетов чата:** `broadcast_reaction_emojis`, `broadcast_sticker_packs`,
   `broadcast_stickers`, `broadcast_gif_packs`, `broadcast_gifs`; админка
-  `/admin/broadcasts/assets` управляет реакциями, наборами стикеров (webp/tgs +
+  `/admin/chat` управляет реакциями, наборами стикеров (webp/tgs +
   видео-стикеры webm) и GIF-наборами (mp4/webm), файлы — в R2. Скрывать и
   удалять можно набор целиком и отдельный стикер/GIF; названия наборов
   меняются, иконка набора (`cover_sticker_id`/`cover_gif_id`) выбирается из
@@ -245,7 +245,7 @@ publishAfterEnd` — publishedAt; иначе запись недоступна; 
   в модалке GIF/видео и TGS-стикеры показываются анимированными превью с типом. Импортированы Telegram-наборы
   Albedo (Overlord), Homer Simpson, Rick and Morty. В карточке сообщения GIF —
   видео, подпись набора у стикера не показывается.
-- **Импорт Telegram-наборов:** в `/admin/broadcasts/assets` → «Стикеры» можно вставить
+- **Импорт Telegram-наборов:** в `/admin/chat` → «Стикеры» можно вставить
   `https://t.me/addstickers/<name>`, увидеть превью и импортировать/обновить набор.
   Сервер вызывает `getStickerSet` → `getFile` → скачивает файлы в R2 (`broadcasts/`),
   проверяет формат и лимиты (`regular`, ≤120; WebP ≤512 КБ, TGS ≤64 КБ, WebM ≤256 КБ)
@@ -302,9 +302,12 @@ telegram.active || discord.active)`.
      очищена, используется последняя дата из `subscription_events`; Premium
      показывает дату/время и нехватку доната до дневной цены.
    - Баланс: донаты минус ручные amount-гранты и `balance_charge`.
-     Списывается только полный день по текущей цене; остаток меньше дня
-     сохраняется. При блокировке/отзыве списаний нет, баланс сохраняется.
-     Каждое списание — событие `balance_charge`.
+     Доступный баланс превращается в целые дни вперёд от текущего момента
+     по текущей цене; старый срок и простой не оплачиваются. Остаток меньше
+     дня сохраняется. При блокировке/отзыве списаний нет, баланс сохраняется.
+     Пакет дней — одно событие `balance_charge`. Конвертацию запускает
+     POST-action `?/processBalance` после открытия `/subscription`; GET-load
+     и hover-предзагрузка списаний не делают.
 10. **Удаление аккаунта.** Удаляет user/сессии, обнуляет ссылки админа,
     обезличивает аналитику/донаты; активная Boosty-подписка может восстановиться
     после повторного входа.
@@ -323,7 +326,13 @@ telegram.active || discord.active)`.
     выключить в настройках: `chapter_notifications` (новые главы),
     `proposal_notifications` (мои предложения), раздельные
     `broadcast_official_notifications` и `broadcast_community_notifications`
-    (трансляции), `payment_notifications`, `system_notifications`. Каналы:
+    (трансляции), `payment_notifications`, `system_notifications`. Отдельный
+    свитчер `subscription_expiry_notifications` (default true) включает автонапоминания
+    об истечении Premium: `payment`-уведомление за 3 дня до
+    `subscriptions.manual_expires_at` и второе после истечения (окно догона 7
+    дней), dedupe `subscription-expiry:<before|after>:<expiresAt ms>`; фоновая
+    `notifySubscriptionExpiry` вызывается из тика воркера. Активные
+    Boosty-источники, blocked/revoked/lifetime пропускаются. Каналы:
     account-wide категории (все, кроме Push) синхронизируются между устройствами
     через общий preferences sync; `telegram_notifications` + `telegram_quiet` —
     бот и `disable_notification`. Web Push per-device: включение — это подписка
@@ -392,8 +401,9 @@ Blocked удаляет сессии; revoked сохраняет остаток.
 4. Completion modal — когда последняя глава тома завершилась в сессии; не
    повторяется для тома.
 5. Комментарии глав — Telegram-виджет; чат трансляций — своя таблица.
-6. Админка — admin/author; `setRole`/`setAuthor` только admin; контент,
-   сайт, подписки, блокировки и цена — admin/author (`requireAdmin`).
+6. Админка — admin и author равноправны: контент, сайт, медиа, трансляции,
+   аналитика, подписки, пользователи, блокировки, цена, массовые рассылки и
+   управление ролями доступны обеим ролям (`requireAdmin`/`requireFullAdmin`).
 7. Аудио публично, без подписанных URL/DRM.
 8. Подписка не блокирует книги; только трансляции/чат/закрытое сообщество.
 9. Umami опционален.
@@ -434,6 +444,9 @@ Blocked удаляет сессии; revoked сохраняет остаток.
   `/api/chapters/[id]/illustrations`, клипы, таймкоды, статистику тома и
   публичные закладки).
 - `broadcastKind` вычисляется лениво; `startedAt + duration` определяет live.
+  GET-load админки статусы не синхронизирует: переходы выполняет явный
+  action/батч `syncDueBroadcasts()`. Просмотр клипа пишется POST-beacon'ом
+  после показа (`ClipViews`), не в GET-load.
 - Replay доступен только при `saveRecording && publishedAt`; иначе 404.
 - `buildDailyStatId` — 34 символа для default, 42 для именованной;
   nullable в UNIQUE не конфликтуют.

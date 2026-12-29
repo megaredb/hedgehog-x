@@ -11,8 +11,8 @@ import {
 	normalizeMirrors,
 	normalizeUploadSettings,
 	DEFAULT_UPLOAD_SETTINGS
-} from './site-settings';
-import { DEFAULT_SITE_MIRRORS } from '$lib/types/site';
+} from '$lib/server/site-settings';
+import { DEFAULT_SITE_MIRRORS } from '$lib/shared/types/site';
 
 describe('site settings normalization', () => {
 	it('normalizes media proxy settings and direct base URL', () => {
@@ -38,10 +38,12 @@ describe('site settings normalization', () => {
 			broadcastViewAll: false,
 			broadcastCreateAll: false,
 			broadcastCoverUploads: true,
+			broadcastWhatsAvailableItems: DEFAULT_FEATURE_SETTINGS.broadcastWhatsAvailableItems,
 			offlineWarmAll: false,
 			timecodeSubmissionsEnabled: false,
 			timecodeSubmissionsAccessMode: 'all',
-			hideChapterNavButtons: false
+			hideChapterNavButtons: false,
+			snowfallEnabled: false
 		});
 		assert.deepEqual(
 			normalizeFeatureSettings({
@@ -56,10 +58,12 @@ describe('site settings normalization', () => {
 				broadcastViewAll: false,
 				broadcastCreateAll: false,
 				broadcastCoverUploads: true,
+				broadcastWhatsAvailableItems: DEFAULT_FEATURE_SETTINGS.broadcastWhatsAvailableItems,
 				offlineWarmAll: false,
 				timecodeSubmissionsEnabled: false,
 				timecodeSubmissionsAccessMode: 'all',
-				hideChapterNavButtons: false
+				hideChapterNavButtons: false,
+				snowfallEnabled: false
 			}
 		);
 		assert.equal(normalizeFeatureSettings({ offlineWarmAll: true }).offlineWarmAll, true);
@@ -72,6 +76,11 @@ describe('site settings normalization', () => {
 			normalizeFeatureSettings({ timecodeSubmissionsAccessMode: 'whitelist' })
 				.timecodeSubmissionsAccessMode,
 			'whitelist'
+		);
+		assert.deepEqual(
+			normalizeFeatureSettings({ broadcastWhatsAvailableItems: [' • один ', '', 'два'] })
+				.broadcastWhatsAvailableItems,
+			['один', 'два']
 		);
 		assert.equal(
 			normalizeFeatureSettings({ hideChapterNavButtons: true }).hideChapterNavButtons,

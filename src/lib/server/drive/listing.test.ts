@@ -6,7 +6,7 @@ import {
 	fetchDriveFolderListing,
 	parseDriveListingData,
 	DRIVE_FOLDER_MIME
-} from './listing';
+} from '$lib/server/drive/listing';
 
 const FOLDER_ID = '1Q0ucOqPCtZ3_6tXWGa3_aikbxwTZe4ym';
 const FILE_ID = '1IrRigyxx_bd9LsuDL8ideiNyvRWuOwJB';

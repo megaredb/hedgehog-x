@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { parseJsonBody } from './validation';
+import { parseJsonBody } from '$lib/server/validation';
 
 const sampleSchema = z.object({
 	name: z.string().trim().min(1, 'Укажите имя'),

@@ -83,6 +83,15 @@
 						(mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 					document.documentElement.classList.toggle('dark', dark);
 					document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+					try {
+						var storedAudio = localStorage.getItem('audio:ui:store');
+						var audioState = storedAudio ? JSON.parse(storedAudio) : null;
+						if (audioState && Array.isArray(audioState.queue) && audioState.queue.length > 0) {
+							document.documentElement.classList.add('audio-queue-reserved');
+						}
+					} catch (audioError) {
+						// Invalid stored player state is ignored here; audioStore recovers safely.
+					}
 				} catch (e) {
 					// Storage/cookies may be unavailable (private mode, disabled storage).
 				}

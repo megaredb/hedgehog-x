@@ -4,22 +4,10 @@ import {
 	getSubscriptionSummaries,
 	getSubscriptionSummary
 } from '$lib/server/subscriptions/entitlement';
+import { setBoundedCache } from '$lib/server/broadcast-cache';
 
 const MAX_SUBSCRIPTION_CACHE = 2000;
 const subscriptionCache = new Map<string, { active: boolean; expiresAt: number }>();
-
-function setBoundedCache<T extends { expiresAt: number }>(
-	cache: Map<string, T>,
-	key: string,
-	value: T,
-	max: number
-): void {
-	if (cache.size >= max) {
-		const oldest = cache.keys().next().value;
-		if (oldest) cache.delete(oldest);
-	}
-	cache.set(key, value);
-}
 
 export async function hasBroadcastSubscription(userId: string): Promise<boolean> {
 	const cached = subscriptionCache.get(userId);

@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { subscriptionSettings } from '$lib/server/db/schema';
-import { grantManual } from './entitlement';
-import { getSubscriptionPricePerDay } from './pricing';
+import { subscriptionSettings } from '$lib/server/db';
+import { grantManual } from '$lib/server/subscriptions/entitlement';
+import { getSubscriptionPricePerDay } from '$lib/server/subscriptions/pricing';
 
 export const AUTO_GRANT_MIN_DAYS = 1;
 export const AUTO_GRANT_MAX_DAYS = 36_500;

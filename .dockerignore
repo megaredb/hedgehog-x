@@ -11,3 +11,10 @@ certs
 playwright-report
 test-results
 static/uploads
+/.review-work
+/.uiux-review
+/reports
+/sber-donations-*.csv
+/telegram-*
+/scripts/tmp-pr*.md
+/scripts/apply-telegram-mapping.mjs

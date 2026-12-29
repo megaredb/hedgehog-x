@@ -2,7 +2,7 @@ import { json } from '@sveltejs/kit';
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { bookmarks, chapters, sharedClips, volumes } from '$lib/server/db/schema';
+import { bookmarks, chapters, sharedClips, volumes } from '$lib/server/db';
 import { isAdminRole } from '$lib/server/admin';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import type { RequestHandler } from './$types';

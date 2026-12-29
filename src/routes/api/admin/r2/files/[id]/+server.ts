@@ -1,4 +1,5 @@
 import { error, json } from '@sveltejs/kit';
+import { z } from 'zod';
 import { requireAdmin, requireFullAdmin } from '$lib/server/admin';
 import { isTrustedRequest } from '$lib/server/request-origin';
 import {
@@ -6,7 +7,20 @@ import {
 	normalizeTags,
 	updateMediaAsset
 } from '$lib/server/storage/media-catalog';
+import { jsonError } from '$lib/server/http-json';
+import { requireJsonBody } from '$lib/server/validation';
 import type { RequestHandler } from './$types';
+
+const mediaAssetSchema = z.looseObject(
+	{
+		originalName: z.unknown().optional(),
+		alt: z.unknown().optional(),
+		tags: z.unknown().optional(),
+		bookId: z.unknown().optional(),
+		volumeId: z.unknown().optional()
+	},
+	{ error: 'Некорректные данные' }
+);
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -18,17 +32,7 @@ export const PATCH: RequestHandler = async ({ locals, params, request, url }) =>
 	const id = params.id?.trim();
 	if (!id || !UUID_RE.test(id)) throw error(400, 'Некорректный ID медиафайла');
 
-	let body: unknown;
-	try {
-		body = await request.json();
-	} catch {
-		throw error(400, 'Некорректный JSON');
-	}
-	if (!body || typeof body !== 'object') {
-		throw error(400, 'Некорректные данные');
-	}
-
-	const input = body as Record<string, unknown>;
+	const input = await requireJsonBody(request, mediaAssetSchema, 'Некорректные данные');
 	const updated = await updateMediaAsset(id, {
 		...(typeof input.originalName === 'string' ? { originalName: input.originalName } : {}),
 		...(input.alt === null || typeof input.alt === 'string'
@@ -60,13 +64,9 @@ export const DELETE: RequestHandler = async ({ locals, params, request, url }) =
 		throw error(404, 'Файл не найден в каталоге');
 	}
 	if (result.status === 'in_use') {
-		return json(
-			{
-				message: 'Файл используется и не может быть удалён',
-				usages: result.usages
-			},
-			{ status: 409 }
-		);
+		return jsonError(409, 'in_use', 'Файл используется и не может быть удалён', {
+			extra: { usages: result.usages }
+		});
 	}
 	if (result.status === 'delete_disabled') {
 		throw error(403, 'Удаление из R2 отключено в этой среде (R2_ALLOW_DELETE=false)');
