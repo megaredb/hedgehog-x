@@ -30,7 +30,7 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     with:
       environment_name: prod
-      branch: undefined
+      branch: main
       image_tag_prefix: prod
       include_env_alias: false
       skip_build: ${{ inputs.skip_build == true }}

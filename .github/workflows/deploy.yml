@@ -98,6 +98,10 @@ jobs:
             echo "Dokploy webhook is not set for this environment; skipping webhook trigger."
             exit 0
           fi
+          if [ -z "$DEPLOY_BRANCH" ] || [ "$DEPLOY_BRANCH" = "undefined" ]; then
+            echo "DEPLOY_BRANCH is empty or undefined — refusing to send an invalid Dokploy webhook."
+            exit 1
+          fi
           WEBHOOK_TOKEN="${DOKPLOY_WEBHOOK_URL##*/}"
           if [ -n "$WEBHOOK_TOKEN" ]; then
             echo "::add-mask::$WEBHOOK_TOKEN"
