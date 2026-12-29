@@ -10,6 +10,7 @@
 	} from '$lib/entities/broadcast';
 	import { seekMarkerToneClass } from './seek-markers';
 	import { programSeekMarkerLeftPercent, programSeekMarkerSpanPercent } from './program-seek-model';
+	import { SEEK_THUMB_SIZE_PX, seekLeftStyle, seekZoomRangePercent } from './seek-geometry';
 
 	interface Props {
 		runs: BroadcastProgramBarRun[];
@@ -22,6 +23,8 @@
 		hoveredMarkerIds: Set<string>;
 		spoilersHidden: boolean;
 		interactive: boolean;
+		zoomFactor?: number;
+		zoomAnchorPercent?: number;
 		onRangeInput: (value: number) => void;
 		onRangeCommit: (value: number) => void;
 	}
@@ -37,13 +40,16 @@
 		hoveredMarkerIds,
 		spoilersHidden,
 		interactive,
+		zoomFactor = 1,
+		zoomAnchorPercent = 0,
 		onRangeInput,
 		onRangeCommit
 	}: Props = $props();
+	const zoomRange = $derived(seekZoomRangePercent(zoomAnchorPercent, zoomFactor));
 </script>
 
 <!-- Time scale is flex-proportional by duration: no gap/min-width, or cursor and hover hit-test drift. -->
-<div class="flex h-1 w-full items-center rounded-full bg-muted">
+<div class="relative flex h-1 w-full items-center rounded-full bg-muted">
 	{#each runs as run (run.id)}
 		{@const isGap = run.kind === 'gap'}
 		{@const isHovered = hoveredRunId === run.id}
@@ -56,6 +62,16 @@
 			style={`flex: ${Math.max(0.0001, run.programEndSeconds - run.programStartSeconds)} 1 0;`}
 		></div>
 	{/each}
+	{#if zoomFactor > 1}
+		<span
+			data-slot="seek-zoom-window"
+			class="pointer-events-none absolute inset-y-0 z-[2] rounded-full bg-background/40 ring-1 ring-primary/70"
+			style="left: {seekLeftStyle(
+				zoomRange.start
+			)}; width: calc((100% - {SEEK_THUMB_SIZE_PX}px) * {(zoomRange.end - zoomRange.start) / 100})"
+		></span>
+	{/if}
+
 	{#if duration > 0 && markers.length > 0}
 		<div class="pointer-events-none absolute inset-0 z-10" aria-hidden="true">
 			{#each markers as marker (marker.id)}

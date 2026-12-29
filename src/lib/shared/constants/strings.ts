@@ -526,7 +526,6 @@ export const strings = {
 		lastSignIn: (provider: string) => `Последний вход: ${provider}`,
 		userIdLabel: 'ID пользователя',
 		copyUserId: 'Скопировать ID пользователя',
-		copyUserIdShort: 'Копировать',
 		userIdCopied: 'ID скопирован',
 		registeredAtLabel: 'Дата регистрации',
 		authMethodsHeading: 'Способы входа',

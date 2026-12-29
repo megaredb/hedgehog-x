@@ -548,6 +548,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 	);
 	let replayCompleted = $state(false);
 	let previewProgramTime = $state<number | null>(null);
+	let pendingProgramSeekFrom: number | null = null;
 	const hostItemResumePositions = new Map<string, number>();
 	const currentReplayTrackMeta = $derived(
 		kind === 'published' && isCurrentBroadcast && !audioStore.currentTrack?.broadcastLive
@@ -2175,11 +2176,16 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 
 	function seekReplayProgramTime(
 		programSeconds: number,
-		options: { play?: boolean; fromUser?: boolean; fromUndo?: boolean } = {}
+		options: {
+			play?: boolean;
+			fromUser?: boolean;
+			fromUndo?: boolean;
+			previousProgramTime?: number;
+		} = {}
 	): boolean {
 		if (kind !== 'published') return false;
 		previewProgramTime = null;
-		const previousProgramTime = pageTimelineTime;
+		const previousProgramTime = options.previousProgramTime ?? pageTimelineTime;
 		const play = options.play ?? audioStore.isPlaying;
 		if (options.fromUser && Math.abs(programSeconds - previousProgramTime) > 10) {
 			audioStore.rememberProgramSeek(previousProgramTime);
@@ -2544,9 +2550,12 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 		return true;
 	}
 
-	async function hostSeekLiveProgramTime(programSeconds: number): Promise<boolean> {
+	async function hostSeekLiveProgramTime(
+		programSeconds: number,
+		previousProgramTimeOverride?: number
+	): Promise<boolean> {
 		if (kind !== 'live' || !isHostController || !broadcast.hostUserId) return false;
-		const previousProgramTime = pageTimelineTime;
+		const previousProgramTime = previousProgramTimeOverride ?? pageTimelineTime;
 		const target = resolveBroadcastLiveProgramSeek(broadcast, programSeconds);
 		if (!target) return false;
 		const wasPlaying = isCurrentBroadcast ? audioStore.isPlaying : broadcast.playbackPlaying;
@@ -3087,11 +3096,34 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 			const programSeconds = Number(detail.programTimeSeconds);
 			if (!Number.isFinite(programSeconds)) return;
 			previewProgramTime = null;
-			if (detail.mode === 'replay' && untrack(() => kind) === 'published') {
-				seekReplayProgramTime(programSeconds, { play: audioStore.isPlaying, fromUser: true });
-			} else if (detail.mode === 'live' && untrack(() => kind) === 'live') {
-				void hostSeekLiveProgramTime(programSeconds);
+			const seekFrom = pendingProgramSeekFrom ?? undefined;
+			if (seekFrom !== undefined) {
+				window.setTimeout(() => {
+					if (pendingProgramSeekFrom === seekFrom) pendingProgramSeekFrom = null;
+				}, 800);
 			}
+			if (detail.mode === 'replay' && untrack(() => kind) === 'published') {
+				seekReplayProgramTime(programSeconds, {
+					play: audioStore.isPlaying,
+					fromUser: true,
+					previousProgramTime: seekFrom
+				});
+			} else if (detail.mode === 'live' && untrack(() => kind) === 'live') {
+				void hostSeekLiveProgramTime(programSeconds, seekFrom);
+			}
+		}
+
+		function onProgramSeekStart(event: Event) {
+			const detail = (
+				event as CustomEvent<{
+					broadcastId?: string;
+					mode?: string;
+					programTimeSeconds?: number;
+				}>
+			).detail;
+			if (!detail || detail.broadcastId !== currentId || broadcast.id !== currentId) return;
+			const value = Number(detail.programTimeSeconds);
+			pendingProgramSeekFrom = Number.isFinite(value) ? Math.max(0, value) : null;
 		}
 
 		function onUndoProgramSeek(event: Event) {
@@ -3202,6 +3234,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 		window.addEventListener('broadcast:program-preview', onProgramPreview);
 		window.addEventListener('broadcast:program-seek', onProgramSeek);
 		window.addEventListener('audio:undo-program-seek', onUndoProgramSeek);
+		window.addEventListener('broadcast:program-seek-start', onProgramSeekStart);
 
 		return () => {
 			active = false;
@@ -3216,6 +3249,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 			window.removeEventListener('broadcast:program-preview', onProgramPreview);
 			window.removeEventListener('broadcast:program-seek', onProgramSeek);
 			window.removeEventListener('audio:undo-program-seek', onUndoProgramSeek);
+			window.removeEventListener('broadcast:program-seek-start', onProgramSeekStart);
 			sendLeaveBeacon();
 		};
 	});

@@ -62,7 +62,7 @@
 	let dragging = $state(false);
 	let zoomFactor = $state(1);
 	let dragStartY = 0;
-	let zoomAnchorPercent = 0;
+	let zoomAnchorPercent = $state(0);
 	let zoomOriginX = 0;
 	let dragBounds = { left: 0, width: 0 };
 	let lastPointerClientX = 0;
@@ -343,6 +343,17 @@
 
 	function handlePointerDown(event: PointerEvent) {
 		if (!interactive || dragging || event.button !== 0) return;
+		if (typeof window !== 'undefined') {
+			window.dispatchEvent(
+				new CustomEvent('broadcast:program-seek-start', {
+					detail: {
+						broadcastId: bar.broadcastId,
+						mode: bar.mode,
+						programTimeSeconds: safeProgramTime
+					}
+				})
+			);
+		}
 		dragging = true;
 		updateHoverFromClientX(event.clientX);
 		if (rootEl) {
@@ -381,6 +392,8 @@
 		{hoveredMarkerIds}
 		{spoilersHidden}
 		{interactive}
+		{zoomFactor}
+		{zoomAnchorPercent}
 		onRangeInput={handleRangeInput}
 		onRangeCommit={commitRangeInput}
 	/>

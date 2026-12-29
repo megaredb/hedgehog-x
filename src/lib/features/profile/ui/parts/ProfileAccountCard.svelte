@@ -66,7 +66,7 @@
 				<Button
 					size="sm"
 					variant="ghost"
-					class="h-7 shrink-0 gap-1 px-2 text-xs"
+					class="h-7 w-7 shrink-0 p-0"
 					onclick={() => void copyFeedback.copy(user.id, 'user-id')}
 					aria-label={copyFeedback.isCopied('user-id')
 						? strings.profile.userIdCopied
@@ -74,10 +74,8 @@
 				>
 					{#if copyFeedback.isCopied('user-id')}
 						<Check class="h-3.5 w-3.5" aria-hidden="true" />
-						{strings.profile.userIdCopied}
 					{:else}
 						<Copy class="h-3.5 w-3.5" aria-hidden="true" />
-						{strings.profile.copyUserIdShort}
 					{/if}
 				</Button>
 			</dd>
