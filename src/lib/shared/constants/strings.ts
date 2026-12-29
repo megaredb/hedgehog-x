@@ -1109,12 +1109,9 @@ export const strings = {
 		// Broadcast UI components
 		tabChat: 'Чат',
 		tabProgram: 'Программа',
-		tabProgramShort: 'Прогр.',
 		tabInfo: 'Инфо',
-		tabIllustrationsShort: 'Иллюстр.',
 		tabIllustrations: 'Иллюстрации',
 		tabOverview: 'Обзор',
-		tabBookmarksShort: 'Закл.',
 		tabBookmarks: 'Закладки',
 		pageProgramHeading: 'Программа',
 		pageProgramListAria: 'Программа эфира',

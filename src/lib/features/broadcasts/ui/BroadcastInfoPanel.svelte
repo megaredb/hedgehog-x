@@ -2,6 +2,8 @@
 	import { MessageCircle, SkipForward } from '@lucide/svelte';
 	import type { ChatSlowModeSeconds, MuteDurationMinutes, ChatMuteEntry } from '$lib/entities/chat';
 	import { Button } from '$lib/shared/ui/button';
+	import { resolve } from '$app/paths';
+	import { formatDuration, pluralRu } from '$lib/shared/lib/utils';
 	import { Switch } from '$lib/shared/ui/switch';
 	import { strings } from '$lib/shared/constants';
 	import BroadcastReplayOfflinePanel from '$lib/features/broadcasts/ui/BroadcastReplayOfflinePanel.svelte';
@@ -21,6 +23,12 @@
 
 	interface Props {
 		kind: string;
+		broadcastTitle?: string;
+		hostName?: string | null;
+		broadcastDescription?: string | null;
+		programCount?: number;
+		programDurationSeconds?: number;
+		countdownLabel?: string;
 		listeners: number;
 		viewersCount: number;
 		participants: Participant[];
@@ -49,6 +57,12 @@
 
 	let {
 		kind,
+		broadcastTitle = '',
+		hostName = null,
+		broadcastDescription = null,
+		programCount = 0,
+		programDurationSeconds = 0,
+		countdownLabel = '',
 		listeners,
 		viewersCount,
 		participants,
@@ -75,6 +89,18 @@
 		hideHeading = false
 	}: Props = $props();
 
+	const kindLabel = $derived(
+		kind === 'live'
+			? strings.broadcasts.badgeLiveUpper
+			: kind === 'scheduled'
+				? strings.broadcasts.badgeSoonUpper
+				: kind === 'published'
+					? strings.broadcasts.badgeReplayUpper
+					: kind === 'ended'
+						? strings.broadcasts.statusEnded
+						: ''
+	);
+
 	const audienceCount = $derived(
 		kind === 'live' || kind === 'scheduled' ? listeners : viewersCount
 	);
@@ -82,6 +108,47 @@
 
 <div class="hidden min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3 {className}">
 	<h2 class={hideHeading ? 'sr-only' : 'text-sm font-bold'}>{strings.broadcasts.infoHeading}</h2>
+	{#if broadcastTitle}
+		<section class="mt-3 rounded-2xl border border-border/50 bg-muted/20 p-3">
+			<div class="flex flex-wrap items-center gap-2">
+				{#if kindLabel}
+					<span
+						class="inline-flex items-center rounded-full border border-border/60 bg-background/60 px-2.5 py-1 text-[10px] font-bold tracking-wide uppercase"
+						>{kindLabel}</span
+					>
+				{/if}
+				{#if hostName}
+					<span class="text-xs text-muted-foreground">
+						{strings.broadcasts.hostLabel(hostName)}
+					</span>
+				{/if}
+			</div>
+			<h3 class="mt-2 text-xl font-extrabold tracking-tight">{broadcastTitle}</h3>
+			{#if broadcastDescription}
+				<p class="mt-1 text-sm whitespace-pre-line text-muted-foreground">
+					{broadcastDescription}
+				</p>
+			{/if}
+			<div
+				class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground"
+			>
+				{#if scheduledAtLabel}<span>{scheduledAtLabel}</span>{/if}
+				{#if kind === 'scheduled' && countdownLabel}<span>{countdownLabel}</span>{/if}
+				{#if programCount > 0}
+					<span>
+						{programCount}
+						{pluralRu(programCount, ...strings.broadcasts.programChapterForms)}
+					</span>
+				{/if}
+				{#if programDurationSeconds > 0}
+					<span>{formatDuration(programDurationSeconds)}</span>
+				{/if}
+				<a class="font-semibold underline-offset-4 hover:underline" href={resolve('/broadcasts')}
+					>← {strings.broadcasts.backToBroadcasts}</a
+				>
+			</div>
+		</section>
+	{/if}
 	{#if kind === 'scheduled'}
 		<BroadcastInfoAutoStart {autoStart} {scheduledAtLabel} {canManage} {onSetAutoStart} />
 	{/if}

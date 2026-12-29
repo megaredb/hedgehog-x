@@ -28,9 +28,9 @@
 
 	const baseTabs: TabItem<LandscapeTab>[] = [
 		{ value: 'chat', label: strings.broadcasts.tabChat, icon: MessageCircle },
-		{ value: 'program', label: strings.broadcasts.tabProgramShort, icon: ListMusic },
+		{ value: 'program', label: strings.broadcasts.tabProgram, icon: ListMusic },
 		{ value: 'info', label: strings.broadcasts.tabInfo, icon: Info },
-		{ value: 'illustrations', label: strings.broadcasts.tabIllustrationsShort, icon: ImageIcon }
+		{ value: 'illustrations', label: strings.broadcasts.tabIllustrations, icon: ImageIcon }
 	];
 	const tabs = $derived<TabItem<LandscapeTab>[]>(
 		isHost
@@ -38,7 +38,7 @@
 					...baseTabs,
 					{
 						value: 'bookmarks',
-						label: strings.broadcasts.tabBookmarksShort,
+						label: strings.broadcasts.tabBookmarks,
 						icon: BookmarkIcon
 					}
 				]

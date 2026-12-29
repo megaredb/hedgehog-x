@@ -47,9 +47,6 @@
 	const bookmarkEditTarget = $derived(vm.bookmarkEditTarget);
 	const bookmarkBusy = $derived(vm.bookmarkBusy);
 	const kind = $derived(vm.kind);
-	const programDurationSeconds = $derived(
-		kind === 'published' ? vm.replayProgramDurationSeconds : broadcast.programDurationSeconds
-	);
 	const mobileTab = $derived(vm.mobileTab);
 	const isExpanded = $derived(vm.isExpanded);
 	const hasPlayer = $derived(vm.hasPlayer);
@@ -361,9 +358,6 @@
 				timingIllustrations={vm.timingIllustrations}
 				broadcastTitle={broadcast.title}
 				hostName={broadcast.hostName}
-				description={broadcast.description}
-				{programDurationSeconds}
-				programCount={broadcast.items.length}
 				{kind}
 				{countdownLabel}
 				{scheduledAtLabel}
@@ -487,9 +481,8 @@
 						</div>
 					{/if}
 				</BottomDrawer>
-			{:else}
-				<BroadcastDetailSidebar {vm} {data} {requestEndBroadcast} onEditProgram={openProgramEdit} />
 			{/if}
+			<BroadcastDetailSidebar {vm} {data} {requestEndBroadcast} onEditProgram={openProgramEdit} />
 		</div>
 	{/if}
 	{#if lightboxMedia}<ImageLightbox
@@ -607,11 +600,16 @@
 	 * the bottom inset reserved inside the shell.
 	 */
 	@media (max-width: 63.999rem) and (orientation: landscape) {
+		.broadcast-shell {
+			height: calc(
+				var(--app-height, 100dvh) - var(--broadcast-chrome-top) - var(--broadcast-chrome-bottom) +
+					1.5rem
+			);
+		}
 		.broadcast-shell.has-player {
-			/* The player is fixed in landscape, so its height is still chrome that
-			 * the flex columns must not extend beneath. Keep this derived from the
-			 * same mobile-player variable so it stays correct on safe-area devices. */
-			--broadcast-chrome-bottom: calc(var(--broadcast-mobile-player-height) + 0.625rem);
+			/* In small landscape the player is fixed over the left column only,
+			 * so the right tab panel must use the full remaining screen height. */
+			--broadcast-chrome-bottom: var(--broadcast-safe-bottom);
 			--broadcast-safe-bottom-padding: var(--broadcast-safe-bottom);
 		}
 	}

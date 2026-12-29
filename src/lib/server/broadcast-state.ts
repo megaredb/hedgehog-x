@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import {
 	audioVersions,
@@ -763,7 +763,10 @@ export async function loadActiveBroadcast(now = new Date()): Promise<BroadcastSt
 		.where(
 			and(
 				isNull(broadcasts.endedAt),
-				gt(broadcasts.scheduledStartAt, new Date(now.getTime() - 12 * 60 * 60 * 1000))
+				or(
+					isNotNull(broadcasts.startedAt),
+					gt(broadcasts.scheduledStartAt, new Date(now.getTime() - 12 * 60 * 60 * 1000))
+				)
 			)
 		)
 		.orderBy(asc(broadcasts.scheduledStartAt))

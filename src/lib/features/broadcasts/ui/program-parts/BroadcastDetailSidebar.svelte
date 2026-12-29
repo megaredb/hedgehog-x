@@ -136,6 +136,12 @@
 	/>
 	<BroadcastInfoPanel
 		{kind}
+		broadcastTitle={broadcast.title}
+		hostName={broadcast.hostName}
+		broadcastDescription={broadcast.description}
+		programCount={broadcast.items.length}
+		{programDurationSeconds}
+		countdownLabel={vm.countdownLabel}
 		{listeners}
 		viewersCount={data.viewersCount}
 		{participants}
