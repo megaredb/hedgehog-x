@@ -35,6 +35,7 @@
 	} from '$lib/shared/lib/utils';
 	import type { BroadcastsNewPageData } from '$lib/server/broadcasts-new-page';
 	import BroadcastCoverField from './list-parts/BroadcastCoverField.svelte';
+	import R2FilePicker from '$lib/features/admin/ui/content/R2FilePicker.svelte';
 	import BroadcastChapterPickerContent from './BroadcastChapterPickerContent.svelte';
 	import { buildVolumeInfoIndex } from './list-parts/picker-library';
 	import { mergePlaylistSelection } from './list-parts/playlist-editing';
@@ -72,6 +73,7 @@
 	let coverUploadsEnabled = $state(true);
 	let coverMaxBytes = $state(15 * 1024 * 1024);
 	let editingCoverUrl = $state('');
+	let coverR2PickerOpen = $state(false);
 	let dataInitializedFor: BroadcastsNewPageData | null = null;
 
 	function localInput(value: Date | string): string {
@@ -829,6 +831,30 @@
 				api.back();
 			}}
 		/>
+
+		{#if mode === 'admin'}
+			<Button
+				type="button"
+				variant="outline"
+				size="sm"
+				class="mt-2 w-full justify-center gap-1.5 sm:w-auto"
+				onclick={() => (coverR2PickerOpen = true)}
+			>
+				Выбрать любое изображение из R2
+			</Button>
+			<R2FilePicker
+				bind:open={coverR2PickerOpen}
+				type="image"
+				title="Обложка трансляции"
+				onSelect={(file) => {
+					coverUrl = file.url;
+					customCoverFile = null;
+					coverR2PickerOpen = false;
+					markDirty(api);
+					api.back();
+				}}
+			/>
+		{/if}
 	</div>
 {/snippet}
 
@@ -1090,7 +1116,7 @@
 						description: strings.broadcasts.programDialogDescription,
 						content: chapters,
 						footer: chaptersFooter,
-						mobile: { presentation: 'stack' },
+						mobile: { presentation: 'replace' },
 						desktop: { presentation: 'modal' },
 						widthClass: 'sm:max-w-[760px]'
 					},

@@ -327,19 +327,19 @@
 				id: 'chapter',
 				title: 'Выбор главы',
 				content: chapterLayer,
-				mobile: { presentation: 'stack' }
+				mobile: { presentation: 'replace' }
 			},
 			{
 				id: 'timecode',
 				title: 'Выбор таймкода',
 				content: timecodeLayer,
-				mobile: { presentation: 'stack' }
+				mobile: { presentation: 'replace' }
 			},
 			{
 				id: 'illustration',
 				title: 'Выбор иллюстрации',
 				content: illustrationLayer,
-				mobile: { presentation: 'stack' }
+				mobile: { presentation: 'replace' }
 			}
 		] as NavItem[]}
 	/>

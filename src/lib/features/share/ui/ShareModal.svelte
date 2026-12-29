@@ -394,13 +394,13 @@
 				id: 'chapter',
 				title: 'Выбор главы',
 				content: chapterLayer,
-				mobile: { presentation: 'stack' }
+				mobile: { presentation: 'replace' }
 			},
 			{
 				id: 'timestamp',
 				title: 'Выбор таймкода',
 				content: timestampLayer,
-				mobile: { presentation: 'stack' }
+				mobile: { presentation: 'replace' }
 			}
 		] as NavItem[]}
 	/>
