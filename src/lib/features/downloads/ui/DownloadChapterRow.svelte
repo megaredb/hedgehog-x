@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { Clock, MessageCircle, Radio, Trash2, XCircle } from '@lucide/svelte';
+	import { Clock, MessageCircle, Trash2, XCircle } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import { Item } from '$lib/shared/ui/item';
 	import { Progress } from '$lib/shared/ui/progress';
 	import { Button } from '$lib/shared/ui/button';
-	import { StatusBadge } from '$lib/shared/ui/status-badge';
+	import { ReplayBadge } from '$lib/shared/ui/replay-badge';
 	import { strings } from '$lib/shared/constants';
 	import { formatBytes } from '$lib/shared/lib/utils';
 	import type { DownloadStats } from '$lib/features/downloads/model/downloadManager.svelte';
@@ -65,20 +65,14 @@
 		>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		{#if isReplay}
-			<StatusBadge
-				variant="replay"
-				dot={false}
-				class="ml-2 align-middle text-[10px]"
+			<ReplayBadge
+				class="ml-2 align-middle"
 				title={replayHasChat
 					? strings.downloads.replayWithChatTitle
 					: strings.downloads.replayOfflineTitle}
 			>
-				{#snippet icon()}
-					<Radio class="h-3 w-3" aria-hidden="true" />
-				{/snippet}
-				replay
 				{#if replayHasChat}<MessageCircle class="h-3 w-3" aria-hidden="true" />{/if}
-			</StatusBadge>
+			</ReplayBadge>
 		{/if}
 		{#if variant === 'active'}
 			{#if download.status === 'downloading'}

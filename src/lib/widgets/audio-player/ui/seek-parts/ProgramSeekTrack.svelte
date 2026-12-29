@@ -42,15 +42,16 @@
 	}: Props = $props();
 </script>
 
+<!-- Time scale is flex-proportional by duration: no gap/min-width, or cursor and hover hit-test drift. -->
 <div
-	class="flex h-1 w-full items-center gap-[2px] rounded-full bg-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary/70"
+	class="flex h-1 w-full items-center rounded-full bg-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary/70"
 >
 	{#each runs as run (run.id)}
 		{@const isGap = run.kind === 'gap'}
 		{@const isHovered = hoveredRunId === run.id}
 		<div
 			class={cn(
-				'min-w-[2px] transition-[height,border-radius] duration-150 ease-out motion-reduce:transition-none',
+				'min-w-0 shadow-[inset_-1px_0_0_0_var(--color-background)] transition-[height,border-radius] duration-150 ease-out motion-reduce:transition-none',
 				isHovered ? 'h-2.5 rounded-[4px]' : 'h-1 rounded-full',
 				isGap ? 'program-bar-gap' : 'bg-foreground'
 			)}

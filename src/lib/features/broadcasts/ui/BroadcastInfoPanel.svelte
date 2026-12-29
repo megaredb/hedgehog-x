@@ -7,6 +7,7 @@
 	import { Switch } from '$lib/shared/ui/switch';
 	import { strings } from '$lib/shared/constants';
 	import BroadcastReplayOfflinePanel from '$lib/features/broadcasts/ui/BroadcastReplayOfflinePanel.svelte';
+	import { ReplayBadge } from '$lib/shared/ui/replay-badge';
 	import type { BroadcastReplayOfflineUi } from '$lib/features/downloads';
 	import BroadcastInfoAutoStart from '$lib/features/broadcasts/ui/program-parts/BroadcastInfoAutoStart.svelte';
 	import BroadcastInfoModeration from '$lib/features/broadcasts/ui/program-parts/BroadcastInfoModeration.svelte';
@@ -94,11 +95,9 @@
 			? strings.broadcasts.badgeLiveUpper
 			: kind === 'scheduled'
 				? strings.broadcasts.badgeSoonUpper
-				: kind === 'published'
-					? strings.broadcasts.badgeReplayUpper
-					: kind === 'ended'
-						? strings.broadcasts.statusEnded
-						: ''
+				: kind === 'ended'
+					? strings.broadcasts.statusEnded
+					: ''
 	);
 
 	const audienceCount = $derived(
@@ -111,7 +110,9 @@
 	{#if broadcastTitle}
 		<section class="mt-3 rounded-2xl border border-border/50 bg-muted/20 p-3">
 			<div class="flex flex-wrap items-center gap-2">
-				{#if kindLabel}
+				{#if kind === 'published'}
+					<ReplayBadge />
+				{:else if kindLabel}
 					<span
 						class="inline-flex items-center rounded-full border border-border/60 bg-background/60 px-2.5 py-1 text-[10px] font-bold tracking-wide uppercase"
 						>{kindLabel}</span

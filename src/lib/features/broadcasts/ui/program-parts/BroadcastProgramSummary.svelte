@@ -6,6 +6,7 @@
 		BroadcastProgramListenProgress
 	} from '$lib/entities/broadcast';
 	import BroadcastProgressRing from '$lib/features/broadcasts/ui/BroadcastProgressRing.svelte';
+	import { ReplayBadge } from '$lib/shared/ui/replay-badge';
 
 	interface Props {
 		kind: string;
@@ -40,9 +41,7 @@
 			? strings.broadcasts.badgeLiveUpper
 			: kind === 'scheduled'
 				? strings.broadcasts.badgeSoonUpper
-				: kind === 'published'
-					? strings.broadcasts.badgeReplayUpper
-					: strings.broadcasts.statusEnded
+				: strings.broadcasts.statusEnded
 	);
 	const displayProgress = $derived.by(() => {
 		if (kind !== 'published' || programDurationSeconds <= programProgress.totalSeconds) {
@@ -75,12 +74,16 @@
 	aria-label={strings.broadcasts.tabProgram}
 >
 	<div class="flex items-center justify-between gap-2">
-		<span
-			class="inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[9px] font-bold tracking-widest {statusTone}"
-		>
-			<span class="h-1.5 w-1.5 rounded-full bg-current"></span>
-			{statusLabel}
-		</span>
+		{#if kind === 'published'}
+			<ReplayBadge />
+		{:else}
+			<span
+				class="inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[9px] font-bold tracking-widest {statusTone}"
+			>
+				<span class="h-1.5 w-1.5 rounded-full bg-current"></span>
+				{statusLabel}
+			</span>
+		{/if}
 		{#if kind === 'published'}
 			<span class="flex items-center gap-1.5 text-[10px] text-muted-foreground">
 				{#if programItems.length > 0 && programItems.length <= 12}

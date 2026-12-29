@@ -10,6 +10,7 @@
 	import VersionBadge from '$lib/features/bookmarks/ui/VersionBadge.svelte';
 	import { Button } from '$lib/shared/ui/button';
 	import { Progress } from '$lib/shared/ui/progress';
+	import { ReplayBadge } from '$lib/shared/ui/replay-badge';
 	import { formatDuration } from '$lib/shared/lib/utils';
 	import { strings } from '$lib/shared/constants';
 	import { bookmarkRowBlurhash, bookmarkRowCoverSrc, bookmarkRowTitle } from './bookmark-view';
@@ -62,12 +63,14 @@
 		{/if}
 
 		{#if item.broadcastId}
-			<span
-				class="inline-flex items-center gap-1 rounded-md bg-violet-500/10 px-2 py-0.5 text-xs font-semibold text-violet-500"
-				>{item.broadcastLive
-					? strings.broadcasts.statusLiveShort
-					: strings.broadcasts.statusReplayShort}</span
-			>
+			{#if item.broadcastLive}
+				<span
+					class="inline-flex items-center gap-1 rounded-md bg-violet-500/10 px-2 py-0.5 text-xs font-semibold text-violet-500"
+					>{strings.broadcasts.statusLiveShort}</span
+				>
+			{:else}
+				<ReplayBadge />
+			{/if}
 		{/if}
 		{#if sessionTime}
 			<span class="font-mono text-xs text-muted-foreground">
