@@ -11,6 +11,7 @@ import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { loadAdSettings } from '$lib/server/ads';
 import { recordUserVisitDay } from '$lib/server/streaks';
 import { loadFeatureSettings, loadMediaSettings, loadMirrors } from '$lib/server/site-settings';
+import { loadGuideSettings } from '$lib/server/guide-settings';
 import {
 	configureMediaProxy,
 	configureMirrors,
@@ -18,6 +19,8 @@ import {
 } from '$lib/shared/lib/utils';
 import { getRequestEvent } from '$app/server';
 import type { ServerLoadEvent } from '@sveltejs/kit';
+import { eq } from 'drizzle-orm';
+import { db, user } from '$lib/server/db';
 
 // Request-scoped hostname for auto mirror selection during SSR. `isRuHost()`
 // used to see an empty hostname on the server and always pick the primary CDN.
@@ -33,14 +36,16 @@ setServerMirrorHostnameResolver(() => {
 });
 
 export const load = async ({ locals, cookies, url }: ServerLoadEvent) => {
-	const [subscription, mirrors, mediaSettings, featureSettings, ads] = await Promise.all([
-		locals.user ? getSubscriptionSummary(locals.user.id) : null,
-		loadMirrors(),
-		loadMediaSettings(),
-		loadFeatureSettings(),
-		loadAdSettings(),
-		locals.user ? recordUserVisitDay(locals.user.id) : null
-	]);
+	const [subscription, mirrors, mediaSettings, featureSettings, ads, guideSettings] =
+		await Promise.all([
+			locals.user ? getSubscriptionSummary(locals.user.id) : null,
+			loadMirrors(),
+			loadMediaSettings(),
+			loadFeatureSettings(),
+			loadAdSettings(),
+			loadGuideSettings(),
+			locals.user ? recordUserVisitDay(locals.user.id) : null
+		]);
 	// SSR components call resolveMediaUrl too. Without this, server HTML points
 	// at the default production CDN while the client/offline cache uses the
 	// configured dev CDN (or /api/media); after an offline reload those URLs 503.
@@ -79,6 +84,16 @@ export const load = async ({ locals, cookies, url }: ServerLoadEvent) => {
 			}
 		: null;
 
+	let guideCompleted = false;
+	if (locals.user) {
+		const [guideRow] = await db
+			.select({ guideCompletedAt: user.guideCompletedAt })
+			.from(user)
+			.where(eq(user.id, locals.user.id))
+			.limit(1);
+		guideCompleted = Boolean(guideRow?.guideCompletedAt);
+	}
+
 	const canSubmitTimecodes = canUserSubmitTimecodes(
 		locals.user
 			? {
@@ -104,6 +119,9 @@ export const load = async ({ locals, cookies, url }: ServerLoadEvent) => {
 		uiCookiePrefix,
 		initialTheme,
 		ssrUser,
+		guideSettings,
+		guideCompleted,
+		guideSessionId: locals.session?.id ?? null,
 		userId: locals.user?.id ?? null,
 		userRole: locals.user?.role ?? null,
 		isAdmin: isAdminRole(locals.user?.role),

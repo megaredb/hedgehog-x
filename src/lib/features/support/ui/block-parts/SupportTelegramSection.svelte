@@ -13,6 +13,7 @@
 	</div>
 	<button
 		type="button"
+		data-guide="telegram-support-open"
 		onclick={onOpen}
 		class="group block w-full text-left transition hover:brightness-105"
 	>

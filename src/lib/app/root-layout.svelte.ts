@@ -740,6 +740,8 @@ export function createRootLayout(getData: () => LayoutPageData) {
 				await navigation.complete;
 			});
 			void transition.finished.catch(() => {}).finally(cleanup);
+			void transition.ready.catch(() => {});
+			void transition.updateCallbackDone.catch(() => {});
 		}).finally(() => {
 			isNavigating = false;
 		});

@@ -1,8 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import type { GuideSettings } from '$lib/shared/types';
 import {
 	GUIDE_SEARCH_QUERY,
 	GUIDE_STEPS,
+	buildGuideSteps,
 	clampGuideStepIndex,
 	computeGuidePanelPlacement,
 	guideTargetIsVisible,
@@ -11,8 +13,8 @@ import {
 } from './guide-model';
 
 describe('guide step model', () => {
-	it('has 20 ordered steps with unique ids and non-empty copy', () => {
-		assert.equal(GUIDE_STEPS.length, 20);
+	it('has 25 ordered steps with unique ids and non-empty copy', () => {
+		assert.equal(GUIDE_STEPS.length, 25);
 		assert.equal(GUIDE_STEPS[0].id, 'welcome');
 		assert.equal(GUIDE_STEPS.at(-1)?.id, 'finale');
 		assert.equal(new Set(GUIDE_STEPS.map((step) => step.id)).size, GUIDE_STEPS.length);
@@ -33,6 +35,72 @@ describe('guide step model', () => {
 			path: '/settings',
 			query: '?section=storage'
 		});
+		for (const id of ['notificationSettings', 'support', 'walletLink', 'boosty', 'telegramQr']) {
+			assert.ok(byId.has(id as never), `missing guide step ${id}`);
+		}
+		assert.deepEqual(byId.get('notificationSettings')?.route, {
+			kind: 'static',
+			path: '/settings',
+			query: '?section=notifications'
+		});
+		for (const id of ['support', 'walletLink', 'boosty', 'telegramQr']) {
+			const route = byId.get(id as never)?.route;
+			assert.equal(route?.kind, 'static');
+			assert.equal(route && 'path' in route ? route.path : '', '/support');
+		}
+	});
+
+	it('builds enabled steps in admin order with overridden texts and audio', () => {
+		const settings: GuideSettings = {
+			steps: GUIDE_STEPS.map((step) => ({
+				id: step.id,
+				enabled: step.id !== 'search',
+				title: step.id === 'welcome' ? 'Свой заголовок' : step.title,
+				description: step.description,
+				audioUrl: step.id === 'welcome' ? '/api/media/guide/welcome.mp3' : ''
+			})).reverse()
+		};
+		const built = buildGuideSteps(settings);
+		assert.equal(built.length, 24);
+		assert.equal(
+			built.some((step) => step.id === 'search'),
+			false
+		);
+		assert.equal(built.at(0)?.id, 'finale');
+		assert.equal(built.find((step) => step.id === 'welcome')?.title, 'Свой заголовок');
+		assert.equal(
+			built.find((step) => step.id === 'welcome')?.audioUrl,
+			'/api/media/guide/welcome.mp3'
+		);
+	});
+
+	it('returns no steps when all are disabled and appends ids missing from old config', () => {
+		const allDisabled: GuideSettings = {
+			steps: GUIDE_STEPS.map((step) => ({
+				id: step.id,
+				enabled: false,
+				title: step.title,
+				description: step.description,
+				audioUrl: ''
+			}))
+		};
+		assert.equal(buildGuideSteps(allDisabled).length, 0);
+		const catalog = GUIDE_STEPS.find((step) => step.id === 'catalog');
+		assert.ok(catalog);
+		const oldConfig: GuideSettings = {
+			steps: [
+				{
+					id: catalog.id,
+					enabled: true,
+					title: catalog.title,
+					description: catalog.description,
+					audioUrl: ''
+				}
+			]
+		};
+		const built = buildGuideSteps(oldConfig);
+		assert.equal(built.length, 25);
+		assert.equal(built[0].id, 'catalog');
 	});
 
 	it('clamps step indexes', () => {

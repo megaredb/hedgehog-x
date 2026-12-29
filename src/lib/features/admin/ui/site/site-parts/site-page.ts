@@ -19,7 +19,7 @@ import {
 import type { AdSettings, CustomAdBanner } from '$lib/entities/ad';
 
 /** Tabs of the admin site screen; `tab` in the URL picks the visible one. */
-export type SitePageKey = 'about' | 'support' | 'community' | 'ads' | 'settings';
+export type SitePageKey = 'about' | 'support' | 'community' | 'ads' | 'settings' | 'guide';
 export type SiteContentPageKey = 'about' | 'support' | 'community';
 export type SiteContentState = {
 	about: SiteAboutState;
@@ -73,6 +73,8 @@ export interface SiteDirtyFlags {
 	adPending: boolean;
 	pageDirty: Record<SiteContentPageKey, boolean>;
 	pagePending: boolean;
+	guideDirty?: boolean;
+	guidePending?: boolean;
 }
 
 export const SITE_PAGE_KEYS: readonly SitePageKey[] = [
@@ -80,7 +82,8 @@ export const SITE_PAGE_KEYS: readonly SitePageKey[] = [
 	'support',
 	'community',
 	'ads',
-	'settings'
+	'settings',
+	'guide'
 ];
 
 export const SITE_PAGE_TAB_LABELS: Record<SitePageKey, string> = {
@@ -88,7 +91,8 @@ export const SITE_PAGE_TAB_LABELS: Record<SitePageKey, string> = {
 	support: adminStrings.siteTabSupport,
 	community: adminStrings.siteTabCommunity,
 	ads: adminStrings.siteTabAds,
-	settings: adminStrings.siteTabSettings
+	settings: adminStrings.siteTabSettings,
+	guide: adminStrings.siteTabGuide
 };
 
 export function isSiteContentPageKey(key: string): key is SiteContentPageKey {
@@ -210,6 +214,7 @@ export function siteContentSnapshot(state: SiteContentState, key: SiteContentPag
 export function hasUnsavedSiteChanges(activePage: SitePageKey, flags: SiteDirtyFlags): boolean {
 	if (activePage === 'ads') return flags.adDirty && !flags.adPending;
 	if (isSiteContentPageKey(activePage)) return flags.pageDirty[activePage] && !flags.pagePending;
+	if (activePage === 'guide') return Boolean(flags.guideDirty && !flags.guidePending);
 	return false;
 }
 

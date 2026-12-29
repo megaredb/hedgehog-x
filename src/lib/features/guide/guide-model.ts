@@ -1,26 +1,5 @@
 import { strings } from '$lib/shared/constants';
-
-export type GuideStepId =
-	| 'welcome'
-	| 'search'
-	| 'searchResults'
-	| 'catalog'
-	| 'book'
-	| 'volume'
-	| 'chapters'
-	| 'player'
-	| 'preciseSeek'
-	| 'moments'
-	| 'chapterDownload'
-	| 'bookmarks'
-	| 'history'
-	| 'downloads'
-	| 'pwa'
-	| 'profile'
-	| 'notifications'
-	| 'subscription'
-	| 'broadcasts'
-	| 'finale';
+import type { GuideSettings, GuideStepId } from '$lib/shared/types';
 
 type GuideStaticPath =
 	| '/'
@@ -31,6 +10,7 @@ type GuideStaticPath =
 	| '/profile'
 	| '/notifications'
 	| '/subscription'
+	| '/support'
 	| '/broadcasts'
 	| '/settings';
 
@@ -46,6 +26,7 @@ export interface GuideStep {
 	description: string;
 	target: string | readonly string[] | null;
 	route: GuideStepRoute;
+	audioUrl: string;
 }
 
 export const GUIDE_SEARCH_QUERY = 'Паладин';
@@ -57,7 +38,7 @@ const staticRoute = (path: GuideStaticPath, query?: string): GuideStepRoute => (
 	query
 });
 
-export const GUIDE_STEPS: readonly GuideStep[] = [
+const GUIDE_BASE_STEPS: readonly Omit<GuideStep, 'audioUrl'>[] = [
 	{
 		id: 'welcome',
 		title: strings.guide.steps.welcome.title,
@@ -181,11 +162,47 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
 		route: staticRoute('/notifications')
 	},
 	{
+		id: 'notificationSettings',
+		title: strings.guide.steps.notificationSettings.title,
+		description: strings.guide.steps.notificationSettings.description,
+		target: '[data-guide="notification-telegram"]',
+		route: staticRoute('/settings', '?section=notifications')
+	},
+	{
 		id: 'subscription',
 		title: strings.guide.steps.subscription.title,
 		description: strings.guide.steps.subscription.description,
 		target: '[data-guide="subscription-status"]',
 		route: staticRoute('/subscription')
+	},
+	{
+		id: 'support',
+		title: strings.guide.steps.support.title,
+		description: strings.guide.steps.support.description,
+		target: '[data-guide="support-intro"]',
+		route: staticRoute('/support')
+	},
+	{
+		id: 'walletLink',
+		title: strings.guide.steps.walletLink.title,
+		description: strings.guide.steps.walletLink.description,
+		target: '[data-guide="ton-wallet-connect"]',
+		route: staticRoute('/support')
+	},
+
+	{
+		id: 'boosty',
+		title: strings.guide.steps.boosty.title,
+		description: strings.guide.steps.boosty.description,
+		target: '[data-guide="boosty-modal"]',
+		route: staticRoute('/support')
+	},
+	{
+		id: 'telegramQr',
+		title: strings.guide.steps.telegramQr.title,
+		description: strings.guide.steps.telegramQr.description,
+		target: '[data-guide="support-card-qr"]',
+		route: staticRoute('/support')
 	},
 	{
 		id: 'broadcasts',
@@ -202,6 +219,41 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
 		route: stay
 	}
 ] as const;
+
+export const GUIDE_STEPS: readonly GuideStep[] = GUIDE_BASE_STEPS.map((step) => ({
+	...step,
+	audioUrl: ''
+}));
+
+const GUIDE_STEP_DEFINITIONS = new Map<GuideStepId, GuideStep>(
+	GUIDE_STEPS.map((step) => [step.id, step])
+);
+
+/** Applies admin-configured order, enabled flags, texts and audio to the fixed step definitions. */
+export function buildGuideSteps(settings: GuideSettings | null | undefined): readonly GuideStep[] {
+	if (!settings || !Array.isArray(settings.steps)) return GUIDE_STEPS.map((step) => ({ ...step }));
+	const result: GuideStep[] = [];
+	const seen = new Set<GuideStepId>();
+	for (const configured of settings.steps) {
+		if (seen.has(configured.id) || configured.enabled === false) continue;
+		const definition = GUIDE_STEP_DEFINITIONS.get(configured.id);
+		if (!definition) continue;
+		seen.add(configured.id);
+		result.push({
+			...definition,
+			title: configured.title.trim() || definition.title,
+			description: configured.description.trim() || definition.description,
+			audioUrl: configured.audioUrl.trim()
+		});
+	}
+	// Older/missing configs (e.g. after a new step ships) keep the new step visible.
+	for (const definition of GUIDE_STEPS) {
+		if (!seen.has(definition.id) && !settings.steps.some((s) => s.id === definition.id)) {
+			result.push({ ...definition });
+		}
+	}
+	return result;
+}
 
 function pathnameFromHref(href: string): string | null {
 	try {

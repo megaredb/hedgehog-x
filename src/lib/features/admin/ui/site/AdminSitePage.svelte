@@ -6,7 +6,16 @@
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { ExternalLink, Globe, Heart, Info, Megaphone, Settings, Users } from '@lucide/svelte';
+	import {
+		BookOpen,
+		ExternalLink,
+		Globe,
+		Heart,
+		Info,
+		Megaphone,
+		Settings,
+		Users
+	} from '@lucide/svelte';
 	import { dirtyForm } from '$lib/shared/lib/actions/autosave';
 	import AdminFormSaveBar from '$lib/features/admin/ui/AdminFormSaveBar.svelte';
 	import { preserveScroll } from '$lib/shared/lib/utils';
@@ -19,6 +28,7 @@
 		SiteAboutTab,
 		SiteAdsTab,
 		SiteCommunityTab,
+		SiteGuideTab,
 		SiteMainFields,
 		SiteSettingsTab,
 		SiteSupportTab,
@@ -52,7 +62,8 @@
 		{ value: 'support', label: SITE_PAGE_TAB_LABELS.support, icon: Heart },
 		{ value: 'community', label: SITE_PAGE_TAB_LABELS.community, icon: Users },
 		{ value: 'ads', label: SITE_PAGE_TAB_LABELS.ads, icon: Megaphone },
-		{ value: 'settings', label: SITE_PAGE_TAB_LABELS.settings, icon: Settings }
+		{ value: 'settings', label: SITE_PAGE_TAB_LABELS.settings, icon: Settings },
+		{ value: 'guide', label: SITE_PAGE_TAB_LABELS.guide, icon: BookOpen }
 	];
 
 	const hasPublicPage = $derived(
@@ -63,6 +74,9 @@
 	let adDirty = $state(false);
 	let adPending = $state(false);
 	let adSaved = $state(false);
+	let guideDirty = $state(false);
+	let guidePending = $state(false);
+	let guideSaved = $state(false);
 	let pageDirty = $state<Record<'about' | 'support' | 'community', boolean>>({
 		about: false,
 		support: false,
@@ -142,20 +156,29 @@
 			tab === 'support' ||
 			tab === 'community' ||
 			tab === 'ads' ||
-			tab === 'settings'
+			tab === 'settings' ||
+			tab === 'guide'
 		) {
 			if (tab !== activePage) activePage = tab;
 		}
 	});
 
 	function hasUnsavedOnCurrentTab(): boolean {
-		return hasUnsavedSiteChanges(activePage, { adDirty, adPending, pageDirty, pagePending });
+		return hasUnsavedSiteChanges(activePage, {
+			adDirty,
+			adPending,
+			pageDirty,
+			pagePending,
+			guideDirty,
+			guidePending
+		});
 	}
 
 	function applySelectPage(tab: SitePageKey) {
 		activePage = tab;
 		pageSaved = false;
 		adSaved = false;
+		guideSaved = false;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(resolve('/admin/site') + buildSiteTabSearch(page.url, tab), {
 			replaceState: true,
@@ -179,7 +202,11 @@
 		confirmTabSwitchOpen = false;
 		pendingTabTarget = null;
 		if (activePage === 'ads') cancelAdEdits();
-		else resetCurrentPageEdits();
+		else if (activePage === 'guide') {
+			guideDirty = false;
+			guidePending = false;
+			guideSaved = false;
+		} else resetCurrentPageEdits();
 		if (target) applySelectPage(target);
 	}
 
@@ -241,6 +268,13 @@
 			bind:broadcastWhatsAvailableItems
 			bind:feedbackUrl={about.feedbackUrl}
 			isFullAdmin={data.isFullAdmin}
+		/>
+	{:else if activePage === 'guide'}
+		<SiteGuideTab
+			settings={data.guideSettings}
+			bind:dirty={guideDirty}
+			bind:pending={guidePending}
+			bind:saved={guideSaved}
 		/>
 	{:else if isSiteContentPageKey(activePage)}
 		<Card class="border-border/60">

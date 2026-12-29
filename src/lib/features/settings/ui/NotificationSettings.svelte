@@ -186,13 +186,15 @@
 			onPushToggle={(next) => void handlePushToggle(next)}
 			onPushQuietToggle={(next) => void togglePushQuiet(next)}
 		/>
-		<NotificationTelegramSection
-			{telegramLinked}
-			{telegramConfigured}
-			preferences={pref}
-			{saving}
-			onToggle={toggleSimple}
-		/>
+		<div data-guide="notification-telegram">
+			<NotificationTelegramSection
+				{telegramLinked}
+				{telegramConfigured}
+				preferences={pref}
+				{saving}
+				onToggle={toggleSimple}
+			/>
+		</div>
 		<NotificationPreferenceSections preferences={pref} {saving} onToggle={toggleSimple} />
 
 		{#if errorMessage}

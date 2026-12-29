@@ -33,6 +33,7 @@
 			<img
 				src={qr}
 				alt={strings.broadcasts.qrTitle}
+				data-guide="support-card-qr"
 				class="h-[262px] w-[262px] rounded-[18px] object-contain"
 			/>
 		{:else}

@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { page } from '$app/state';
-	import { tick } from 'svelte';
-	import { ArrowLeft, ArrowRight, X } from '@lucide/svelte';
+	import { tick, untrack } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
+	import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw, X } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
+	import { resolveMediaUrl } from '$lib/shared/lib/utils';
 	import { Button } from '$lib/shared/ui/button';
+	import { Switch } from '$lib/shared/ui/switch';
 	import { GUIDE_STEPS, computeGuidePanelPlacement, guideTargetIsVisible } from '../guide-model';
 	import {
 		closeGuide,
@@ -12,7 +15,9 @@
 		goToGuideStep,
 		guideState,
 		nextGuideStep,
-		previousGuideStep
+		previousGuideStep,
+		startGuide,
+		syncGuideSettings
 	} from '../guide.svelte';
 
 	type GuideRect = {
@@ -32,15 +37,44 @@
 	});
 	let panelSize = $state({ width: 416, height: 280 });
 
-	const total = GUIDE_STEPS.length;
-	const step = $derived(GUIDE_STEPS[guideState.index] ?? GUIDE_STEPS[0]);
+	const GUIDE_AUTOSTART_KEY = 'hedgehog:guide-autostart-session';
+	const GUIDE_AUDIO_KEY = 'hedgehog:guide-audio-enabled';
+	let voiceEnabled = $state(true);
+	if (browser) {
+		try {
+			voiceEnabled = localStorage.getItem(GUIDE_AUDIO_KEY) !== '0';
+		} catch {
+			voiceEnabled = true;
+		}
+	}
+	let audioPlaying = $state(false);
+	let audioBlocked = $state(false);
+	let audioFinished = $state(false);
+	let audioEl: HTMLAudioElement | null = null;
+	const finishedAudioSteps = new SvelteSet<string>();
+
+	const total = $derived(guideState.steps.length);
+	const step = $derived(guideState.steps[guideState.index] ?? GUIDE_STEPS[0]);
 	const isFirst = $derived(guideState.index <= 0);
 	const isLast = $derived(guideState.index >= total - 1);
 	const panelWidth = $derived(Math.min(416, Math.max(0, viewport.width - 32)));
+	const maxPanelHeight = $derived.by(() => {
+		const maxViewportHeight = viewport.height - 32;
+		if (!targetRect) return maxViewportHeight;
+		const gap = 16;
+		const margin = 16;
+		const rightSpace = viewport.width - margin - (targetRect.right + gap);
+		const leftSpace = targetRect.left - gap - margin;
+		if (rightSpace >= panelWidth || leftSpace >= panelWidth) return maxViewportHeight;
+		const above = targetRect.top - gap - margin;
+		const below = viewport.height - margin - targetRect.bottom - gap;
+		return Math.max(120, Math.min(maxViewportHeight, Math.max(above, below)));
+	});
+	const effectivePanelHeight = $derived(Math.min(panelSize.height || 280, maxPanelHeight));
 	const placement = $derived(
 		computeGuidePanelPlacement(targetRect, viewport, {
 			width: panelWidth,
-			height: panelSize.height || 280
+			height: effectivePanelHeight
 		})
 	);
 
@@ -55,6 +89,106 @@
 			width: Math.min(viewport.width - left, targetRect.width + pad * 2),
 			height: Math.min(viewport.height - top, targetRect.height + pad * 2)
 		};
+	});
+
+	async function toggleStepAudio(): Promise<void> {
+		const audio = audioEl;
+		if (!audio || !voiceEnabled) return;
+		if (audioFinished) {
+			audio.currentTime = 0;
+			audioFinished = false;
+		}
+		if (audio.paused) {
+			audioBlocked = false;
+			try {
+				await audio.play();
+			} catch {
+				audioBlocked = true;
+			}
+		} else {
+			audio.pause();
+		}
+	}
+
+	// Narration is created for every step with audio; already-finished steps do not autoplay again.
+	$effect(() => {
+		if (!browser) return;
+		const open = guideState.open;
+		const url = step.audioUrl;
+		const enabled = voiceEnabled;
+		const stepId = step.id;
+		if (!open) return;
+		audioFinished = finishedAudioSteps.has(stepId);
+		if (!url || !enabled) return;
+		const alreadyFinished = finishedAudioSteps.has(stepId);
+		const audio = new Audio(resolveMediaUrl(url));
+		audio.preload = 'auto';
+		audioEl = audio;
+		audioPlaying = false;
+		audioBlocked = false;
+		audio.addEventListener('play', () => {
+			if (audioEl === audio) audioPlaying = true;
+		});
+		audio.addEventListener('pause', () => {
+			if (audioEl === audio) audioPlaying = false;
+		});
+		audio.addEventListener('ended', () => {
+			finishedAudioSteps.add(stepId);
+			if (audioEl === audio) {
+				audioPlaying = false;
+				audioFinished = true;
+			}
+		});
+		if (!alreadyFinished) {
+			void audio.play().catch(() => {
+				if (audioEl === audio) audioBlocked = true;
+			});
+		}
+		return () => {
+			audio.pause();
+			audio.removeAttribute('src');
+			if (audioEl === audio) {
+				audioEl = null;
+				audioPlaying = false;
+				audioBlocked = false;
+			}
+		};
+	});
+
+	$effect(() => {
+		if (!browser) return;
+		try {
+			localStorage.setItem(GUIDE_AUDIO_KEY, voiceEnabled ? '1' : '0');
+		} catch {
+			// Voice preference is only a convenience; storage can be unavailable.
+		}
+	});
+
+	let lastAutoStartedSessionId: string | null = null;
+	$effect(() => {
+		if (!browser) return;
+		const settings = page.data.guideSettings;
+		untrack(() => syncGuideSettings(settings));
+	});
+	$effect(() => {
+		if (!browser) return;
+		const sessionId = page.data.guideSessionId;
+		if (!sessionId || page.data.guideCompleted) return;
+		if (lastAutoStartedSessionId === sessionId) return;
+		let alreadyShown = false;
+		try {
+			alreadyShown = localStorage.getItem(GUIDE_AUTOSTART_KEY) === sessionId;
+		} catch {
+			// localStorage may be unavailable — treat as not shown.
+		}
+		lastAutoStartedSessionId = sessionId;
+		if (alreadyShown) return;
+		try {
+			localStorage.setItem(GUIDE_AUTOSTART_KEY, sessionId);
+		} catch {
+			// If storage is unavailable, auto-start still runs once this page load.
+		}
+		untrack(() => startGuide());
 	});
 
 	function findVisibleTarget(selector: string | readonly string[]): HTMLElement | null {
@@ -155,6 +289,7 @@
 		}
 		let stopped = false;
 		let timer: ReturnType<typeof setTimeout> | null = null;
+		let settleTimer: ReturnType<typeof setTimeout> | null = null;
 		let target: HTMLElement | null = null;
 		const measure = () => {
 			if (stopped || !target || !target.isConnected) return;
@@ -180,11 +315,16 @@
 			if (attempt < 24) timer = setTimeout(() => locate(attempt + 1), 60);
 		};
 		locate();
+		// Drawer/modal animations move the target after the first measurement.
+		settleTimer = setTimeout(() => {
+			if (!stopped) locate();
+		}, 400);
 		window.addEventListener('scroll', measure, true);
 		window.addEventListener('resize', measure);
 		return () => {
 			stopped = true;
 			if (timer) clearTimeout(timer);
+			if (settleTimer) clearTimeout(settleTimer);
 			window.removeEventListener('scroll', measure, true);
 			window.removeEventListener('resize', measure);
 		};
@@ -240,7 +380,7 @@
 		data-guide-panel
 		data-guide-step={step.id}
 		class="pointer-events-auto fixed z-[160] max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-[1.25rem] border border-border/70 bg-popover p-5 text-sm text-popover-foreground shadow-2xl outline-none"
-		style={`left:${placement.left}px;top:${placement.top}px;width:${panelWidth}px;`}
+		style={`left:${placement.left}px;top:${placement.top}px;width:${panelWidth}px;max-height:${maxPanelHeight}px;`}
 	>
 		<div class="flex items-start gap-3">
 			<span
@@ -276,7 +416,7 @@
 			role="group"
 			aria-label={strings.guide.progressAria}
 		>
-			{#each GUIDE_STEPS as item, index (item.id)}
+			{#each guideState.steps as item, index (item.id)}
 				<button
 					type="button"
 					aria-label={strings.guide.goToStep(index + 1)}
@@ -294,6 +434,11 @@
 			{/each}
 		</div>
 
+		<label class="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+			<span>{strings.guide.audioLabel}</span>
+			<Switch bind:checked={voiceEnabled} aria-label={strings.guide.audioLabel} />
+		</label>
+
 		<div class="mt-4 flex items-center justify-between gap-2">
 			<Button
 				variant="ghost"
@@ -304,6 +449,29 @@
 				<ArrowLeft class="h-3.5 w-3.5" aria-hidden="true" />
 				{strings.guide.previous}
 			</Button>
+			{#if step.audioUrl}
+				<Button
+					variant="outline"
+					size="icon-sm"
+					aria-label={audioFinished
+						? strings.guide.audioRestart
+						: audioPlaying
+							? strings.guide.audioPause
+							: strings.guide.audioPlay}
+					title={audioBlocked ? strings.guide.audioAutoplayBlocked : undefined}
+					disabled={!voiceEnabled || guideState.busy}
+					onclick={() => void toggleStepAudio()}
+				>
+					{#if audioFinished}
+						<RotateCcw class="h-4 w-4" aria-hidden="true" />
+					{:else if audioPlaying}
+						<Pause class="h-4 w-4" aria-hidden="true" />
+					{:else}
+						<Play class="h-4 w-4" aria-hidden="true" />
+					{/if}
+				</Button>
+			{/if}
+
 			{#if isLast}
 				<Button size="sm" onclick={finishGuide}>{strings.guide.finish}</Button>
 			{:else}

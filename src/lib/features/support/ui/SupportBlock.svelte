@@ -71,11 +71,13 @@
 	<div class="@container space-y-10">
 		<!-- TON Connect wallet login -->
 		{#if showTonConnectBlock}
-			<TonWalletConnect manifestUrl={tonConnectManifestUrl} />
+			<div data-guide="ton-wallet-connect">
+				<TonWalletConnect manifestUrl={tonConnectManifestUrl} />
+			</div>
 		{/if}
 
 		<!-- Boosty, Telegram and crypto -->
-		<div class="grid grid-cols-1 gap-8 @lg:grid-cols-2 @3xl:grid-cols-3">
+		<div class="grid grid-cols-1 gap-8 @lg:grid-cols-2 @3xl:grid-cols-3" data-guide="support-ways">
 			{#if sections.boosty}
 				<SupportBoostySection
 					title={support.boostyTitle}

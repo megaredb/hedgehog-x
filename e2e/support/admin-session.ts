@@ -34,7 +34,13 @@ const SESSION_TOKEN_COOKIE = (() => {
 	return `__Secure-${normalized}.session_token`;
 })();
 
-export type AdminSession = { token: string; secret: string; cookieName: string };
+export type AdminSession = {
+	token: string;
+	secret: string;
+	cookieName: string;
+	sessionId: string;
+	userId: string;
+};
 
 export type AdminSessionLookup =
 	{ session: AdminSession; reason: null } | { session: null; reason: string };
@@ -75,8 +81,8 @@ export async function findAdminSession(): Promise<AdminSessionLookup> {
 	}
 	const sql = postgres(databaseUrl, { max: 1, connect_timeout: 5, idle_timeout: 5 });
 	try {
-		const rows = await sql<{ token: string }[]>`
-			select s.token
+		const rows = await sql<{ token: string; sessionId: string; userId: string }[]>`
+			select s.token, s.id as "sessionId", s.user_id as "userId"
 			from session s
 			join "user" u on u.id = s.user_id
 			where s.expires_at > now() and u.role = 'admin'
@@ -90,7 +96,16 @@ export async function findAdminSession(): Promise<AdminSessionLookup> {
 				reason: 'в БД нет активной admin-сессии — войдите админом и повторите'
 			};
 		}
-		return { session: { token, secret, cookieName: SESSION_TOKEN_COOKIE }, reason: null };
+		return {
+			session: {
+				token,
+				secret,
+				cookieName: SESSION_TOKEN_COOKIE,
+				sessionId: rows[0].sessionId,
+				userId: rows[0].userId
+			},
+			reason: null
+		};
 	} catch (error) {
 		return {
 			session: null,

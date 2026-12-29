@@ -4,6 +4,7 @@ export { default as SiteSettingsCard } from './SiteSettingsCard.svelte';
 export { default as SiteSettingsForm } from './SiteSettingsForm.svelte';
 export { default as SiteSettingRow } from './SiteSettingRow.svelte';
 export { default as SiteSettingsTab } from './SiteSettingsTab.svelte';
+export { default as SiteGuideTab } from './SiteGuideTab.svelte';
 export { default as SiteTabSwitchConfirm } from './SiteTabSwitchConfirm.svelte';
 export { default as SiteAdsTab } from './SiteAdsTab.svelte';
 export { default as SiteAdBannerPanel } from './SiteAdBannerPanel.svelte';

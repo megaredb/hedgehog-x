@@ -20,6 +20,7 @@
 	</div>
 	<button
 		type="button"
+		data-guide="boosty-support-open"
 		onclick={onOpen}
 		class="group block w-full text-left transition hover:brightness-105"
 	>

@@ -6,3 +6,4 @@ export * from './notifications';
 export * from './server-rows';
 export * from './showcase';
 export * from './site';
+export * from './guide';

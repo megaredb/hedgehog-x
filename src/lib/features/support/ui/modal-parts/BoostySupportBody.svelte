@@ -18,7 +18,7 @@
 	} = $props();
 </script>
 
-<div class="relative flex flex-col items-center">
+<div class="relative flex flex-col items-center" data-guide="boosty-modal">
 	<div class="pointer-events-none absolute top-4 h-44 w-44 rounded-full bg-white/25 blur-3xl"></div>
 	<div
 		class="relative flex h-24 w-24 items-center justify-center rounded-[28px] border border-white/30 bg-white/20 shadow-xl backdrop-blur-sm"

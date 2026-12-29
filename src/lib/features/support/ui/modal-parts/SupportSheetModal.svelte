@@ -38,6 +38,7 @@
 		style={`background: ${background}`}
 	>
 		<Dialog.Close
+			data-guide="support-sheet-close"
 			class="absolute top-4 right-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border shadow-md transition {light
 				? 'border-slate-900/20 bg-white/45 text-slate-900 hover:bg-white/70'
 				: 'border-white/30 bg-black/15 text-white hover:bg-black/25'}"

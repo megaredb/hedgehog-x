@@ -12,6 +12,11 @@ import {
 	normalizeDonorsLimit,
 	saveFeatureSettings
 } from '$lib/server/site-settings';
+import {
+	loadGuideSettings,
+	normalizeGuideSettings,
+	saveGuideSettings
+} from '$lib/server/guide-settings';
 import { loadAdSettings, saveAdSettings } from '$lib/server/ads';
 import {
 	isSitePageKey,
@@ -25,17 +30,19 @@ import {
 
 export const load = async ({ parent }: ServerLoadEvent) => {
 	await parent();
-	const [pages, translatorRows, featureSettings, adSettings] = await Promise.all([
+	const [pages, translatorRows, featureSettings, adSettings, guideSettings] = await Promise.all([
 		loadSitePages(),
 		loadTranslators(),
 		loadFeatureSettings(true),
-		loadAdSettings(true)
+		loadAdSettings(true),
+		loadGuideSettings(true)
 	]);
 	return {
 		pages,
 		translators: translatorRows,
 		featureSettings,
-		adSettings
+		adSettings,
+		guideSettings
 	};
 };
 
@@ -54,6 +61,25 @@ async function validUserId(value: string): Promise<boolean> {
 }
 
 export const actions: Actions = {
+	saveGuideSettings: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const form = await request.formData();
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(String(form.get('steps') ?? '[]'));
+		} catch {
+			return fail(400, { error: 'Некорректные данные шагов гайда' });
+		}
+		if (!Array.isArray(parsed)) {
+			return fail(400, { error: 'Некорректные данные шагов гайда' });
+		}
+		const normalized = normalizeGuideSettings({ steps: parsed });
+		if (!normalized.steps.some((step) => step.enabled)) {
+			return fail(400, { error: 'Оставьте хотя бы один включённый шаг' });
+		}
+		await saveGuideSettings(normalized);
+		return { success: true, message: 'Настройки гайда сохранены' };
+	},
 	saveFeedbackSettings: async ({ request, locals }) => {
 		requireAdmin(locals);
 		const form = await request.formData();

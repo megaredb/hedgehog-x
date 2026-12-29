@@ -21,6 +21,8 @@ export const user = pgTable('user', {
 	// Discord provider details
 	discordAvatar: text('discord_avatar'),
 	discordUsername: text('discord_username'),
+	// Set once the user has reached the last guide step; never cleared.
+	guideCompletedAt: timestamp('guide_completed_at'),
 	// User role: 'user' | 'admin' | 'author'
 	role: text('role').default('user').notNull(),
 	// Community timecode submission permission: 'default' | 'whitelist' | 'blacklist'
