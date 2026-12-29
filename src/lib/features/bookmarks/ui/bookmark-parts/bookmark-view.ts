@@ -1,7 +1,7 @@
 import type { EnrichedBookmark } from '$lib/features/client';
 import type { BookmarkClipTarget } from '$lib/features/services';
 import { strings } from '$lib/shared/constants';
-import type { BookmarkEditorTarget } from './bookmark-editor';
+import type { BookmarkEditorProgramContext, BookmarkEditorTarget } from './bookmark-editor';
 
 /** Shared shape that can build a chapter (or broadcast) link for a bookmark/history rows. */
 export interface ChapterLinkSource {
@@ -39,7 +39,10 @@ export function bookmarkClipTarget(item: EnrichedBookmark): BookmarkClipTarget |
 }
 
 /** Prefilled editor target for the bookmark edit modal. */
-export function bookmarkEditTarget(item: EnrichedBookmark): BookmarkEditorTarget {
+export function bookmarkEditTarget(
+	item: EnrichedBookmark,
+	programContext: BookmarkEditorProgramContext | null = null
+): BookmarkEditorTarget {
 	return {
 		title:
 			item.broadcastTitle ??
@@ -51,7 +54,8 @@ export function bookmarkEditTarget(item: EnrichedBookmark): BookmarkEditorTarget
 		durationSeconds: item.version?.durationSeconds || item.chapter?.durationSeconds || 300,
 		initialStart: item.timestampSeconds,
 		initialEnd: item.endTimestampSeconds ?? null,
-		initialNote: item.note ?? ''
+		initialNote: item.note ?? '',
+		...(programContext ? { programContext } : {})
 	};
 }
 

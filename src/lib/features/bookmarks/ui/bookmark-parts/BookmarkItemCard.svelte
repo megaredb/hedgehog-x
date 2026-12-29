@@ -25,6 +25,7 @@
 		copied: boolean;
 		sharing: boolean;
 		eager?: boolean;
+		programTimeSeconds?: number | null;
 		onPlay: () => void;
 		onShare: () => void;
 		onToggleVisibility: () => void;
@@ -39,6 +40,7 @@
 		copied,
 		sharing,
 		eager = false,
+		programTimeSeconds = null,
 		onPlay,
 		onShare,
 		onToggleVisibility,
@@ -67,6 +69,15 @@
 	{eager}
 >
 	{#snippet badges()}
+		{#if programTimeSeconds != null}
+			<span
+				class="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs font-semibold text-foreground"
+				title={strings.bookmarks.bookmarkTimeInAir}
+			>
+				{formatDuration(programTimeSeconds)}
+				<span class="font-normal text-muted-foreground">{strings.bookmarks.bookmarkTimeInAir}</span>
+			</span>
+		{/if}
 		<span
 			class="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary"
 		>
@@ -75,6 +86,9 @@
 				{formatDuration(item.timestampSeconds)}
 				{#if item.endTimestampSeconds}
 					– {formatDuration(item.endTimestampSeconds)}
+				{/if}
+				{#if programTimeSeconds != null}
+					<span class="font-normal">· {strings.bookmarks.bookmarkTimeInChapter}</span>
 				{/if}
 			</span>
 		</span>

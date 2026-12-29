@@ -12,6 +12,7 @@
 		tooltip: ProgramSeekTooltipData;
 		hoveredMarkers: BroadcastProgressMarker[];
 		hoveredMostReplayedPeak?: boolean;
+		aboveMostReplayed?: boolean;
 		zoomFactor?: number;
 		safeProgramTime: number;
 		spoilersHidden: boolean;
@@ -25,6 +26,7 @@
 		tooltip,
 		hoveredMarkers,
 		hoveredMostReplayedPeak = false,
+		aboveMostReplayed = false,
 		zoomFactor = 1,
 		safeProgramTime,
 		spoilersHidden,
@@ -51,7 +53,7 @@
 	{anchorX}
 	{anchorTop}
 	{viewportWidth}
-	offset={8}
+	offset={aboveMostReplayed ? 32 : 8}
 	{measureKey}
 	class="rounded-[7px] border-border/80 px-2 py-1.5"
 >

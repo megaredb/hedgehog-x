@@ -240,11 +240,12 @@
 	{/if}
 
 	{#snippet footer()}
-		{#if !(compact && mode === 'create')}
+		{#if !compact}
 			<Button variant="outline" onclick={handleClose}>{strings.common.cancel}</Button>
 		{/if}
 		<Button
 			onclick={submit}
+			class={compact ? 'w-full' : ''}
 			loading={saving}
 			disabled={range.hasEnd && range.endSeconds <= range.startSeconds}
 		>

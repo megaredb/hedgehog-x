@@ -2,6 +2,7 @@
 <script lang="ts">
 	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { onMount } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -22,6 +23,8 @@
 	import { PaginationBar } from '$lib/shared/ui/pagination';
 	import { pageTitle } from '$lib/shared/constants';
 	import BookmarkEditorModal from '$lib/features/bookmarks/ui/BookmarkEditorModal.svelte';
+	import { resolveReplayBookmarkContexts } from '$lib/features/bookmarks/model/bookmark-broadcast-context';
+	import type { BroadcastState } from '$lib/entities/broadcast';
 	import { Bookmark } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
 	import {
@@ -50,6 +53,45 @@
 		},
 		() => [] as EnrichedBookmark[]
 	);
+
+	let broadcastStates = $state<Record<string, BroadcastState>>({});
+	const requestedBroadcastStates = new SvelteSet<string>();
+
+	$effect(() => {
+		const ids = [
+			...new Set(
+				bookmarksQuery.data
+					.map((item) => item.broadcastId)
+					.filter((id): id is string => typeof id === 'string' && Boolean(id))
+			)
+		];
+		for (const id of ids) {
+			if (requestedBroadcastStates.has(id)) continue;
+			requestedBroadcastStates.add(id);
+			void fetch('/api/broadcasts/' + encodeURIComponent(id) + '/state')
+				.then(async (response) => (response.ok ? await response.json() : null))
+				.then((payload) => {
+					const broadcast = payload?.broadcast as (BroadcastState & { kind?: string }) | undefined;
+					if (!broadcast || broadcast.kind !== 'published') return;
+					broadcastStates = { ...broadcastStates, [id]: broadcast };
+				})
+				.catch(() => {});
+		}
+	});
+
+	const bookmarkBroadcastContexts = $derived.by(() => {
+		const contexts: Record<
+			string,
+			ReturnType<typeof resolveReplayBookmarkContexts> extends Map<string, infer T> ? T : never
+		> = {};
+		for (const [broadcastId, state] of Object.entries(broadcastStates)) {
+			const forBroadcast = bookmarksQuery.data.filter((item) => item.broadcastId === broadcastId);
+			for (const [bookmarkId, context] of resolveReplayBookmarkContexts(state, forBroadcast)) {
+				contexts[bookmarkId] = context;
+			}
+		}
+		return contexts;
+	});
 
 	const session = useSession(() => page.data.ssrUser);
 	const clipsCtrl = new SharedClipsController();
@@ -99,7 +141,12 @@
 
 	async function handlePlayBookmark(item: EnrichedBookmark) {
 		if (item.broadcastHref) {
-			await goto(item.broadcastHref + '?t=' + encodeURIComponent(String(item.timestampSeconds)));
+			const programTime = bookmarkBroadcastContexts[item.id]?.programTimeSeconds;
+			await goto(
+				item.broadcastHref +
+					'?t=' +
+					encodeURIComponent(String(programTime ?? item.timestampSeconds))
+			);
 			return;
 		}
 		if (!item.chapter) return;
@@ -121,7 +168,10 @@
 
 	function openEditModal(item: EnrichedBookmark) {
 		modals.bookmarkToEdit = item;
-		modals.editTarget = bookmarkEditTarget(item);
+		modals.editTarget = bookmarkEditTarget(
+			item,
+			bookmarkBroadcastContexts[item.id]?.programContext ?? null
+		);
 		modals.isEditModalOpen = true;
 	}
 
@@ -179,6 +229,7 @@
 					<BookmarkItemCard
 						{item}
 						href={chapterHref(item)}
+						programTimeSeconds={bookmarkBroadcastContexts[item.id]?.programTimeSeconds ?? null}
 						{shared}
 						copied={clipsCtrl.copiedBookmarkId === item.id}
 						sharing={clipsCtrl.sharingBookmarkId === item.id}

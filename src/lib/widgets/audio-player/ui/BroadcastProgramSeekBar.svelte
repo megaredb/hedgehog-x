@@ -416,6 +416,7 @@
 			tooltip={tooltipData}
 			{hoveredMarkers}
 			{hoveredMostReplayedPeak}
+			aboveMostReplayed={hasMostReplayed}
 			{zoomFactor}
 			{safeProgramTime}
 			{spoilersHidden}

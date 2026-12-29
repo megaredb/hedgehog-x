@@ -153,3 +153,24 @@ describe('bookmark view helpers', () => {
 		assert.equal(target.initialNote, '');
 	});
 });
+
+describe('bookmark edit program context', () => {
+	it('passes replay program context into the editor target', () => {
+		const context = {
+			segmentId: 'seg',
+			programStartSeconds: 100,
+			programEndSeconds: 170,
+			audioStartSeconds: 20,
+			audioEndSeconds: 70,
+			programDurationSeconds: 500,
+			playbackRate: 2,
+			chapterTitle: 'Глава 2'
+		};
+		const target = bookmarkEditTarget(
+			bookmark({ broadcastId: 'b1', broadcastTitle: 'Эфир', broadcastItemId: 'item-1' }),
+			context
+		);
+		assert.equal(target.programContext?.chapterTitle, 'Глава 2');
+		assert.equal(target.programContext?.programStartSeconds, 100);
+	});
+});
