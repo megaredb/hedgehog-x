@@ -53,14 +53,16 @@
 
 		<SubscriptionPriceNotices notices={data.priceNotices} />
 
-		<SubscriptionStatusCard
-			summary={data.summary}
-			lastExpiresAt={data.lastExpiresAt}
-			balanceRub={data.balanceRub}
-			price={data.price}
-			donations={data.donations}
-			boostyBlogUrl={data.config.boostyBlogUrl}
-		/>
+		<div data-guide="subscription-status">
+			<SubscriptionStatusCard
+				summary={data.summary}
+				lastExpiresAt={data.lastExpiresAt}
+				balanceRub={data.balanceRub}
+				price={data.price}
+				donations={data.donations}
+				boostyBlogUrl={data.config.boostyBlogUrl}
+			/>
+		</div>
 
 		<div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
 			<div class="min-w-0 space-y-4">

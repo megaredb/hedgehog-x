@@ -159,13 +159,15 @@
 	{#if historyQuery.isLoading}
 		<BookmarkListSkeleton />
 	{:else if historyQuery.data.length === 0}
-		<Empty>
-			<EmptyMedia variant="icon"><History class="h-8 w-8" aria-hidden="true" /></EmptyMedia>
-			<EmptyHeader>
-				<EmptyTitle>{strings.history.emptyTitle}</EmptyTitle>
-				<EmptyDescription>{strings.history.emptyDescription}</EmptyDescription>
-			</EmptyHeader>
-		</Empty>
+		<div data-guide="history-empty">
+			<Empty>
+				<EmptyMedia variant="icon"><History class="h-8 w-8" aria-hidden="true" /></EmptyMedia>
+				<EmptyHeader>
+					<EmptyTitle>{strings.history.emptyTitle}</EmptyTitle>
+					<EmptyDescription>{strings.history.emptyDescription}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
+		</div>
 	{:else}
 		<p
 			data-slot="history-summary"

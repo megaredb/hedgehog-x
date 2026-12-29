@@ -348,7 +348,7 @@ RP ID берётся из `PASSKEY_RP_ID` → родительского `BETTER
 
 ## 7. Компоненты
 
-- Гайд по сайту: `features/guide` (`GuideTour`, `guideState`) — 14 шагов с подсветкой `data-guide`-целей, прогресс-точками, клавиатурой и focus trap; вход только с сессией через «Другое → Пройти гайд» (`header/parts/NavMore`).
+- Гайд по сайту: `features/guide` (`GuideTour`, `guideState`) — 20 шагов с подсветкой `data-guide`-целей, прогресс-точками, клавиатурой и focus trap; интерактивные сценарии (поиск с запросом «Паладин», запуск плеера), точная перемотка, моменты, скачивание глав, PWA-офлайн; вход только с сессией через «Другое → Пройти гайд» (`header/parts/NavMore`).
 - Каркас: `header/AppNavigation` (сворачиваемый десктоп-сайдбар; состояние — cookie `sidebar_collapsed`, ширина и компактная разметка применяются до отрисовки) + мобильный Sheet, `ThemeSwitchButton`; `layout/AppBreadcrumbs`.
 - Глобальный поиск: `widgets/global-search` (`GlobalSearchDialog`, `GlobalSearchTrigger`); кнопка — в сайдбаре (`NavigationPanel`) и мобильной шапке; ⌘K/Ctrl+K — глобальный обработчик; запрос к `/api/search` с debounce/AbortController, группы, стрелки/Enter/Esc и подсветка без `{@html}`.
 - Закладки: `bookmarks/BookmarkEditorModal` (таймкод, конец фрагмента, заметка, превью).

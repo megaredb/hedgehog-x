@@ -57,7 +57,7 @@
 	);
 </script>
 
-<div class="grid gap-5 sm:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]">
+<div class="grid gap-5 sm:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]" data-guide="catalog-grid">
 	{#each books as book, index (book.id)}
 		<BookCardBase
 			href={resolve(('/books/' + encodeURIComponent(book.id)) as '/')}

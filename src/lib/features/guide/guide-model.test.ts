@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+	GUIDE_SEARCH_QUERY,
 	GUIDE_STEPS,
 	clampGuideStepIndex,
 	computeGuidePanelPlacement,
@@ -10,15 +11,28 @@ import {
 } from './guide-model';
 
 describe('guide step model', () => {
-	it('has 14 ordered steps with unique ids and non-empty copy', () => {
-		assert.equal(GUIDE_STEPS.length, 14);
+	it('has 20 ordered steps with unique ids and non-empty copy', () => {
+		assert.equal(GUIDE_STEPS.length, 20);
 		assert.equal(GUIDE_STEPS[0].id, 'welcome');
 		assert.equal(GUIDE_STEPS.at(-1)?.id, 'finale');
 		assert.equal(new Set(GUIDE_STEPS.map((step) => step.id)).size, GUIDE_STEPS.length);
 		for (const step of GUIDE_STEPS) {
 			assert.ok(step.title.length > 0);
 			assert.ok(step.description.length > 0);
+			const targets =
+				step.target === null ? [] : Array.isArray(step.target) ? step.target : [step.target];
+			for (const target of targets)
+				assert.ok(!target.includes('h1'), `${step.id} must not spotlight a heading`);
 		}
+		assert.ok(GUIDE_SEARCH_QUERY.length > 0);
+		const byId = new Map(GUIDE_STEPS.map((step) => [step.id, step]));
+		assert.deepEqual(byId.get('moments')?.route, { kind: 'volume', tab: 'illustrations' });
+		assert.deepEqual(byId.get('chapterDownload')?.route, { kind: 'volume', tab: 'chapters' });
+		assert.deepEqual(byId.get('pwa')?.route, {
+			kind: 'static',
+			path: '/settings',
+			query: '?section=storage'
+		});
 	});
 
 	it('clamps step indexes', () => {
@@ -82,6 +96,16 @@ describe('guide panel placement', () => {
 			panel
 		);
 		assert.equal(placement.top, 384);
+	});
+
+	it('places the panel to the side when neither above nor below fits', () => {
+		const placement = computeGuidePanelPlacement(
+			{ left: 500, top: 80, right: 700, bottom: 120, width: 200, height: 40 },
+			{ width: 1400, height: 400 },
+			{ width: 300, height: 300 }
+		);
+		assert.equal(placement.left, 716);
+		assert.equal(placement.top, 80);
 	});
 
 	it('clamps horizontal placement to the viewport margins', () => {

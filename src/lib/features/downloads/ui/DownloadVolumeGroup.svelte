@@ -36,7 +36,7 @@
 </script>
 
 <Accordion.Item value={`${volumeId}:${versionId}`}>
-	<div class="flex items-center gap-2 px-4 py-3">
+	<div class="flex items-center gap-2 px-4 py-3" data-guide="download-volume-summary">
 		<div class="flex min-w-0 flex-1 items-center gap-4">
 			{#if volume?.coverUrl}
 				<a

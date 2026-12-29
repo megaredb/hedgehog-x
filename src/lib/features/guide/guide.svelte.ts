@@ -2,8 +2,10 @@ import { browser } from '$app/environment';
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { tick } from 'svelte';
+import { audioStore } from '$lib/features/audio-player';
 import { strings } from '$lib/shared/constants';
 import {
+	GUIDE_SEARCH_QUERY,
 	GUIDE_STEPS,
 	clampGuideStepIndex,
 	pickGuideBookId,
@@ -30,12 +32,22 @@ export const guideState = $state<GuideState>({
 });
 
 let navigationToken = 0;
+let startedPlaybackForGuide = false;
 
 function currentDocumentHrefs(): string[] {
 	if (!browser) return [];
 	return Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href]')).map(
 		(anchor) => anchor.getAttribute('href') ?? ''
 	);
+}
+
+function queryVisible(selector: string): HTMLElement | null {
+	if (!browser) return null;
+	for (const element of document.querySelectorAll<HTMLElement>(selector)) {
+		const rect = element.getBoundingClientRect();
+		if (rect.width > 0 && rect.height > 0) return element;
+	}
+	return null;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -74,12 +86,62 @@ async function ensureVolumeId(): Promise<{ bookId: string; volumeId: string } | 
 	return { bookId, volumeId: guideState.volumeId };
 }
 
+function dismissSearchDialog(): void {
+	if (!browser || !document.querySelector('#global-search-input')) return;
+	const overlay = document.querySelector<HTMLElement>('[data-slot="dialog-overlay"]');
+	if (!overlay) return;
+	overlay.dispatchEvent(
+		new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'mouse' })
+	);
+	overlay.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+	overlay.click();
+}
+
+async function leaveGuideStep(step: GuideStep): Promise<void> {
+	if (step.id === 'searchResults') {
+		dismissSearchDialog();
+		await waitForPicker(() => (document.querySelector('#global-search-input') ? null : true), 1500);
+	}
+}
+
+async function enterGuideStep(step: GuideStep): Promise<void> {
+	await tick();
+	if (step.id === 'searchResults') {
+		if (!document.querySelector('#global-search-input')) {
+			document.querySelector<HTMLElement>('[data-guide="global-search"]')?.click();
+		}
+		const input = await waitForPicker(
+			() => document.querySelector<HTMLInputElement>('#global-search-input'),
+			3000
+		);
+		if (!input) throw new Error('search-dialog-not-found');
+		const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+		valueSetter?.call(input, GUIDE_SEARCH_QUERY);
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await waitForPicker(() => document.querySelector('#global-search-results'), 3500);
+		document.querySelector<HTMLElement>('[data-guide-panel]')?.focus({ preventScroll: true });
+	}
+	if (step.id === 'player' || step.id === 'preciseSeek') {
+		if (!queryVisible('[data-slot="audio-player"]')) {
+			const playButton = document.querySelector<HTMLButtonElement>(
+				'[data-guide="volume-chapters"] button[aria-label^="Воспроизвести:"]'
+			);
+			if (playButton && !playButton.disabled) {
+				startedPlaybackForGuide = true;
+				playButton.click();
+			}
+		}
+		await waitForPicker(() => queryVisible('[data-slot="audio-player"]'), 5000);
+	}
+}
+
 async function navigateForStep(step: GuideStep): Promise<void> {
 	switch (step.route.kind) {
 		case 'stay':
 			return;
 		case 'static':
-			await goto(resolve(step.route.path));
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() builds the route; the query is appended here
+			await goto(resolve(step.route.path) + (step.route.query ?? ''));
 			return;
 		case 'book': {
 			const bookId = await ensureBookId();
@@ -90,15 +152,24 @@ async function navigateForStep(step: GuideStep): Promise<void> {
 		case 'volume': {
 			const context = await ensureVolumeId();
 			if (!context) throw new Error('volume-not-found');
+			const tab = step.route.tab ? '?tab=' + step.route.tab : '';
+			/* eslint-disable svelte/no-navigation-without-resolve -- resolve() builds the route; the query is appended here */
 			await goto(
 				resolve('/books/[bookId]/[volumeId]', {
 					bookId: context.bookId,
 					volumeId: context.volumeId
-				})
+				}) + tab
 			);
+			/* eslint-enable svelte/no-navigation-without-resolve */
 			return;
 		}
 	}
+}
+
+function stopGuidePlayback(): void {
+	if (!startedPlaybackForGuide) return;
+	startedPlaybackForGuide = false;
+	if (browser && audioStore.isPlaying) audioStore.pause();
 }
 
 export function startGuide(): void {
@@ -113,6 +184,8 @@ export function startGuide(): void {
 
 export function closeGuide(): void {
 	navigationToken += 1;
+	dismissSearchDialog();
+	stopGuidePlayback();
 	guideState.open = false;
 	guideState.busy = false;
 	guideState.error = null;
@@ -130,7 +203,9 @@ export async function goToGuideStep(index: number): Promise<void> {
 	guideState.busy = true;
 	guideState.error = null;
 	try {
+		await leaveGuideStep(GUIDE_STEPS[guideState.index]);
 		await navigateForStep(GUIDE_STEPS[nextIndex]);
+		await enterGuideStep(GUIDE_STEPS[nextIndex]);
 		if (token !== navigationToken) return;
 		guideState.index = nextIndex;
 	} catch {

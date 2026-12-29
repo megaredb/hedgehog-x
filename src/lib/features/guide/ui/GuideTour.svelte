@@ -57,10 +57,13 @@
 		};
 	});
 
-	function findVisibleTarget(selector: string): HTMLElement | null {
-		for (const candidate of document.querySelectorAll<HTMLElement>(selector)) {
-			const rect = candidate.getBoundingClientRect();
-			if (guideTargetIsVisible(rect)) return candidate;
+	function findVisibleTarget(selector: string | readonly string[]): HTMLElement | null {
+		const selectors = typeof selector === 'string' ? [selector] : selector;
+		for (const item of selectors) {
+			for (const candidate of document.querySelectorAll<HTMLElement>(item)) {
+				const rect = candidate.getBoundingClientRect();
+				if (guideTargetIsVisible(rect)) return candidate;
+			}
 		}
 		return null;
 	}
@@ -162,7 +165,13 @@
 			if (stopped) return;
 			target = findVisibleTarget(selector);
 			if (target) {
-				target.scrollIntoView({ block: 'center', inline: 'nearest' });
+				const beforeScroll = target.getBoundingClientRect();
+				if (beforeScroll.height >= 130) {
+					target.scrollIntoView({ block: 'start', inline: 'nearest' });
+					window.scrollBy(0, -72);
+				} else {
+					target.scrollIntoView({ block: 'center', inline: 'nearest' });
+				}
 				measure();
 				requestAnimationFrame(measure);
 				return;
@@ -204,12 +213,16 @@
 <svelte:window onkeydown={handleWindowKeydown} />
 
 {#if guideState.open && browser}
-	<div class="fixed inset-0 z-[154] cursor-default" data-guide-blocker aria-hidden="true"></div>
+	<div
+		class="pointer-events-auto fixed inset-0 z-[154] cursor-default"
+		data-guide-blocker
+		aria-hidden="true"
+	></div>
 	{#if highlight}
 		<div
 			data-guide-highlight
 			aria-hidden="true"
-			class="pointer-events-none fixed z-[155] rounded-2xl border-2 border-primary ring-4 ring-primary/30 transition-[left,top,width,height] duration-200 motion-reduce:transition-none"
+			class="pointer-events-none fixed z-[155] rounded-2xl border-2 border-primary ring-4 ring-primary/30"
 			style={`left:${highlight.left}px;top:${highlight.top}px;width:${highlight.width}px;height:${highlight.height}px;box-shadow:0 0 0 9999px rgba(0,0,0,0.66);`}
 		></div>
 	{:else}
@@ -226,7 +239,7 @@
 		tabindex="-1"
 		data-guide-panel
 		data-guide-step={step.id}
-		class="fixed z-[160] max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-[1.25rem] border border-border/70 bg-popover p-5 text-sm text-popover-foreground shadow-2xl outline-none"
+		class="pointer-events-auto fixed z-[160] max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-[1.25rem] border border-border/70 bg-popover p-5 text-sm text-popover-foreground shadow-2xl outline-none"
 		style={`left:${placement.left}px;top:${placement.top}px;width:${panelWidth}px;`}
 	>
 		<div class="flex items-start gap-3">

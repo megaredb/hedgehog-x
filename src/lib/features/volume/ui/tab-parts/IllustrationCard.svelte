@@ -107,6 +107,7 @@
 					variant="outline"
 					size="sm"
 					class="h-7 w-full gap-1 text-[11px]"
+					data-guide="moment-submit"
 					onclick={onProposeTimecode}
 				>
 					<Clock class="h-3 w-3" />

@@ -197,21 +197,25 @@
 	{#if bookmarksQuery.isLoading}
 		<BookmarkListSkeleton />
 	{:else if bookmarksQuery.data.length === 0}
-		<Empty>
-			<EmptyMedia variant="icon"><Bookmark class="h-8 w-8" aria-hidden="true" /></EmptyMedia>
-			<EmptyHeader>
-				<EmptyTitle>{strings.bookmarks.emptyTitle}</EmptyTitle>
-				<EmptyDescription>{strings.bookmarks.emptyDescription}</EmptyDescription>
-			</EmptyHeader>
-		</Empty>
+		<div data-guide="bookmarks-empty">
+			<Empty>
+				<EmptyMedia variant="icon"><Bookmark class="h-8 w-8" aria-hidden="true" /></EmptyMedia>
+				<EmptyHeader>
+					<EmptyTitle>{strings.bookmarks.emptyTitle}</EmptyTitle>
+					<EmptyDescription>{strings.bookmarks.emptyDescription}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
+		</div>
 	{:else}
-		<BookmarksFilterBar
-			bind:filters
-			{bookOptions}
-			found={filteredBookmarks.length}
-			total={bookmarksQuery.data.length}
-			onReset={resetFilters}
-		/>
+		<div data-guide="bookmarks-filters">
+			<BookmarksFilterBar
+				bind:filters
+				{bookOptions}
+				found={filteredBookmarks.length}
+				total={bookmarksQuery.data.length}
+				onReset={resetFilters}
+			/>
+		</div>
 
 		{#if filteredBookmarks.length === 0}
 			<Empty>

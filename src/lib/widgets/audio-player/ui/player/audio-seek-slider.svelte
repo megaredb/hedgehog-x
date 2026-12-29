@@ -206,6 +206,7 @@
 
 <div
 	bind:this={rootEl}
+	data-guide="audio-seek"
 	class={cn(
 		'group relative flex w-full cursor-pointer touch-none items-center select-none',
 		hasMostReplayed ? '-mt-2.5 pt-[30px] pb-5' : 'py-5',

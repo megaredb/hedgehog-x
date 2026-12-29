@@ -3,58 +3,59 @@ import { strings } from '$lib/shared/constants';
 export type GuideStepId =
 	| 'welcome'
 	| 'search'
+	| 'searchResults'
 	| 'catalog'
 	| 'book'
 	| 'volume'
 	| 'chapters'
+	| 'player'
+	| 'preciseSeek'
+	| 'moments'
+	| 'chapterDownload'
 	| 'bookmarks'
 	| 'history'
 	| 'downloads'
+	| 'pwa'
 	| 'profile'
 	| 'notifications'
 	| 'subscription'
 	| 'broadcasts'
 	| 'finale';
 
+type GuideStaticPath =
+	| '/'
+	| '/books'
+	| '/bookmarks'
+	| '/history'
+	| '/downloads'
+	| '/profile'
+	| '/notifications'
+	| '/subscription'
+	| '/broadcasts'
+	| '/settings';
+
 export type GuideStepRoute =
 	| { kind: 'stay' }
-	| {
-			kind: 'static';
-			path:
-				| '/'
-				| '/books'
-				| '/bookmarks'
-				| '/history'
-				| '/downloads'
-				| '/profile'
-				| '/notifications'
-				| '/subscription'
-				| '/broadcasts';
-	  }
+	| { kind: 'static'; path: GuideStaticPath; query?: string }
 	| { kind: 'book' }
-	| { kind: 'volume' };
+	| { kind: 'volume'; tab?: 'chapters' | 'illustrations' };
 
 export interface GuideStep {
 	id: GuideStepId;
 	title: string;
 	description: string;
-	target: string | null;
+	target: string | readonly string[] | null;
 	route: GuideStepRoute;
 }
 
+export const GUIDE_SEARCH_QUERY = 'Паладин';
+
 const stay: GuideStepRoute = { kind: 'stay' };
-const staticRoute = (
-	path:
-		| '/'
-		| '/books'
-		| '/bookmarks'
-		| '/history'
-		| '/downloads'
-		| '/profile'
-		| '/notifications'
-		| '/subscription'
-		| '/broadcasts'
-): GuideStepRoute => ({ kind: 'static', path });
+const staticRoute = (path: GuideStaticPath, query?: string): GuideStepRoute => ({
+	kind: 'static',
+	path,
+	query
+});
 
 export const GUIDE_STEPS: readonly GuideStep[] = [
 	{
@@ -72,17 +73,24 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
 		route: stay
 	},
 	{
+		id: 'searchResults',
+		title: strings.guide.steps.searchResults.title,
+		description: strings.guide.steps.searchResults.description,
+		target: ['#global-search-results [role="option"]', '#global-search-input'],
+		route: staticRoute('/books')
+	},
+	{
 		id: 'catalog',
 		title: strings.guide.steps.catalog.title,
 		description: strings.guide.steps.catalog.description,
-		target: 'main h1',
+		target: '[data-guide="catalog-grid"] a[data-slot="book-card"]',
 		route: staticRoute('/books')
 	},
 	{
 		id: 'book',
 		title: strings.guide.steps.book.title,
 		description: strings.guide.steps.book.description,
-		target: '#volumes',
+		target: '#volumes a[data-slot="book-card"]',
 		route: { kind: 'book' }
 	},
 	{
@@ -96,56 +104,94 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
 		id: 'chapters',
 		title: strings.guide.steps.chapters.title,
 		description: strings.guide.steps.chapters.description,
-		target: '[data-guide="volume-chapters"]',
+		target: '[data-guide="volume-chapters"] li[id^="chapter-"]',
 		route: { kind: 'volume' }
+	},
+	{
+		id: 'player',
+		title: strings.guide.steps.player.title,
+		description: strings.guide.steps.player.description,
+		target: '[data-slot="audio-player"]',
+		route: { kind: 'volume' }
+	},
+	{
+		id: 'preciseSeek',
+		title: strings.guide.steps.preciseSeek.title,
+		description: strings.guide.steps.preciseSeek.description,
+		target: '[data-guide="audio-seek"]',
+		route: { kind: 'volume' }
+	},
+	{
+		id: 'moments',
+		title: strings.guide.steps.moments.title,
+		description: strings.guide.steps.moments.description,
+		target: '[data-guide="moment-submit"]',
+		route: { kind: 'volume', tab: 'illustrations' }
+	},
+	{
+		id: 'chapterDownload',
+		title: strings.guide.steps.chapterDownload.title,
+		description: strings.guide.steps.chapterDownload.description,
+		target: '[data-guide="volume-chapters"] button[aria-label^="Скачать"]',
+		route: { kind: 'volume', tab: 'chapters' }
 	},
 	{
 		id: 'bookmarks',
 		title: strings.guide.steps.bookmarks.title,
 		description: strings.guide.steps.bookmarks.description,
-		target: 'main h1',
+		target: ['[data-guide="bookmarks-filters"]', '[data-guide="bookmarks-empty"]'],
 		route: staticRoute('/bookmarks')
 	},
 	{
 		id: 'history',
 		title: strings.guide.steps.history.title,
 		description: strings.guide.steps.history.description,
-		target: 'main h1',
+		target: ['[data-slot="history-summary"]', '[data-guide="history-empty"]'],
 		route: staticRoute('/history')
 	},
 	{
 		id: 'downloads',
 		title: strings.guide.steps.downloads.title,
 		description: strings.guide.steps.downloads.description,
-		target: 'main h1',
+		target: [
+			'[data-guide="downloads-saved"] [data-slot="empty-description"]',
+			'[data-guide="downloads-saved"] [data-guide="download-volume-summary"]'
+		],
 		route: staticRoute('/downloads')
+	},
+	{
+		id: 'pwa',
+		title: strings.guide.steps.pwa.title,
+		description: strings.guide.steps.pwa.description,
+		target: '[data-guide="pwa-offline"]',
+		route: staticRoute('/settings', '?section=storage')
 	},
 	{
 		id: 'profile',
 		title: strings.guide.steps.profile.title,
 		description: strings.guide.steps.profile.description,
-		target: 'main h1',
+		target: '[data-guide="profile-place-card"]',
 		route: staticRoute('/profile')
 	},
 	{
 		id: 'notifications',
 		title: strings.guide.steps.notifications.title,
 		description: strings.guide.steps.notifications.description,
-		target: 'main h1',
+		target: '[data-slot="tabs"]',
 		route: staticRoute('/notifications')
 	},
 	{
 		id: 'subscription',
 		title: strings.guide.steps.subscription.title,
 		description: strings.guide.steps.subscription.description,
-		target: 'main h1',
+		target: '[data-guide="subscription-status"]',
 		route: staticRoute('/subscription')
 	},
 	{
 		id: 'broadcasts',
 		title: strings.guide.steps.broadcasts.title,
 		description: strings.guide.steps.broadcasts.description,
-		target: 'main h1',
+		target: '[data-slot="tabs"]',
 		route: staticRoute('/broadcasts')
 	},
 	{
@@ -237,12 +283,21 @@ export function computeGuidePanelPlacement(
 		};
 	}
 	const maxLeft = Math.max(margin, viewport.width - width - margin);
+	const maxTop = Math.max(margin, viewport.height - height - margin);
 	const left = Math.min(maxLeft, Math.max(margin, target.left + target.width / 2 - width / 2));
 	const below = target.bottom + gap;
 	if (below + height <= viewport.height - margin) return { left, top: below };
 	const above = target.top - gap - height;
 	if (above >= margin) return { left, top: above };
-	return { left, top: Math.max(margin, viewport.height - height - margin) };
+	const right = target.right + gap;
+	if (right + width <= viewport.width - margin) {
+		return { left: right, top: Math.min(maxTop, Math.max(margin, target.top)) };
+	}
+	const leftSide = target.left - gap - width;
+	if (leftSide >= margin) {
+		return { left: leftSide, top: Math.min(maxTop, Math.max(margin, target.top)) };
+	}
+	return { left, top: Math.min(maxTop, Math.max(margin, viewport.height - height - margin)) };
 }
 
 export function clampGuideStepIndex(index: number, total = GUIDE_STEPS.length): number {

@@ -98,7 +98,7 @@
 	{/if}
 
 	<!-- PWA page prefetch progress -->
-	<div class="space-y-3">
+	<div class="space-y-3" data-guide="pwa-offline">
 		<div class="flex items-center justify-between gap-3">
 			<div class="space-y-0.5">
 				<span class="text-sm font-medium">{strings.settings.pwaWarmTitle}</span>

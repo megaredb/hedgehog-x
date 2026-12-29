@@ -91,7 +91,10 @@
 	<div class="mt-4 grid gap-2 sm:grid-cols-3">
 		{#each placeCards as card (card.key)}
 			{@const Icon = card.icon}
-			<div class="rounded-xl border border-border/50 bg-muted/20 px-3.5 py-3">
+			<div
+				class="rounded-xl border border-border/50 bg-muted/20 px-3.5 py-3"
+				data-guide="profile-place-card"
+			>
 				<p class="flex items-center gap-1.5 text-xs text-muted-foreground">
 					<Icon class="size-3.5" />
 					{card.label}

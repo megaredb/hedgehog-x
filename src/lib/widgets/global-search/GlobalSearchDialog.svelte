@@ -284,6 +284,7 @@
 
 <Dialog.Root bind:open>
 	<Dialog.Content
+		data-guide="search-dialog"
 		showCloseButton={false}
 		class="top-[8vh] flex max-h-[min(78dvh,600px)] w-[calc(100%-1rem)] max-w-2xl -translate-y-0 flex-col gap-0 overflow-hidden rounded-2xl border-border/60 bg-popover p-0 shadow-2xl sm:top-[14vh] sm:w-full"
 		onOpenAutoFocus={(event) => {

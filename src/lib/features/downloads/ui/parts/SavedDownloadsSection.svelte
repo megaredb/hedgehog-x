@@ -42,7 +42,7 @@
 	}: Props = $props();
 </script>
 
-<section aria-labelledby="downloads-saved-heading">
+<section aria-labelledby="downloads-saved-heading" data-guide="downloads-saved">
 	<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
 		<h2 id="downloads-saved-heading" class="text-xl font-semibold">
 			{strings.downloads.savedVolumesHeading}
