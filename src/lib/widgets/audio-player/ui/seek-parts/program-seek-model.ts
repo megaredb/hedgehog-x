@@ -160,3 +160,24 @@ export function isProgramSeekPendingSettled(
 		Math.abs(safeProgramTime - pendingProgramTime) <= PROGRAM_SEEK_SETTLE_TOLERANCE_SECONDS
 	);
 }
+
+/**
+ * An open dialog/drawer that does not contain the program bar covers the bar.
+ * Hover from the window-level pointermove listener must not show a seek tooltip
+ * over that overlay (nor after it closes, until the pointer actually returns).
+ */
+export function hasBlockingProgramSeekOverlay(root: Element): boolean {
+	if (typeof document === 'undefined') return false;
+	const overlays = document.querySelectorAll<HTMLElement>(
+		'[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open]'
+	);
+	for (const overlay of overlays) {
+		if (!overlay.isConnected || overlay.contains(root)) continue;
+		if (overlay.getAttribute('aria-hidden') === 'true') continue;
+		const style = getComputedStyle(overlay);
+		if (style.display === 'none' || style.visibility === 'hidden') continue;
+		if (overlay.getClientRects().length === 0) continue;
+		return true;
+	}
+	return false;
+}

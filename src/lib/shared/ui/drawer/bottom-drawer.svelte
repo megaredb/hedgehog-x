@@ -5,6 +5,7 @@
 	import DrawerTitle from './drawer-title.svelte';
 	import DrawerDescription from './drawer-description.svelte';
 	import { COMPACT_VIEWPORT_QUERY } from '$lib/shared/lib/device';
+	import { resolveDrawerWheelChain } from './drawer-wheel';
 
 	interface Props {
 		open: boolean;
@@ -57,6 +58,33 @@
 	let blockedDragEl: HTMLElement | null = null;
 	let blockedDragPointerId: number | null = null;
 	let blockedDragCaptureEl: HTMLElement | null = null;
+
+	function handleDrawerWheel(event: WheelEvent) {
+		const body = bodyEl;
+		if (!body || event.defaultPrevented || event.ctrlKey) return;
+		if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+		const target = event.target;
+		if (!(target instanceof Element) || !body.contains(target)) return;
+		const chain: { overflowY: string; scrollHeight: number; clientHeight: number }[] = [];
+		for (
+			let node = target instanceof HTMLElement ? target : null;
+			node && node !== body;
+			node = node.parentElement
+		) {
+			const style = getComputedStyle(node);
+			chain.push({
+				overflowY: style.overflowY,
+				scrollHeight: node.scrollHeight,
+				clientHeight: node.clientHeight
+			});
+		}
+		if (resolveDrawerWheelChain(chain) !== 'drawer') return;
+		const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+		const max = Math.max(0, body.scrollHeight - body.clientHeight);
+		if ((delta < 0 && body.scrollTop <= 0) || (delta > 0 && body.scrollTop >= max)) return;
+		event.preventDefault();
+		body.scrollTop = Math.max(0, Math.min(max, body.scrollTop + delta));
+	}
 
 	function updateScrollEdges() {
 		const element = bodyEl;
@@ -335,6 +363,7 @@
 				data-vaul-no-drag=""
 				class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5"
 				onscroll={updateScrollEdges}
+				onwheel={handleDrawerWheel}
 			>
 				{@render children()}
 			</div>

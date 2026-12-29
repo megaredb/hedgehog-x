@@ -18,6 +18,7 @@
 		programSeekDisplayedTime,
 		programSeekTooltipData,
 		resolveProgramSeekHover,
+		hasBlockingProgramSeekOverlay,
 		seekPercentFromPosition
 	} from '$lib/widgets/audio-player/ui/seek-parts';
 
@@ -117,6 +118,30 @@
 	});
 
 	$effect(() => {
+		if (typeof document === 'undefined' || !rootEl) return;
+		let frame = 0;
+		const sync = () => {
+			if (frame) return;
+			frame = requestAnimationFrame(() => {
+				frame = 0;
+				if (rootEl && hasBlockingProgramSeekOverlay(rootEl)) hoverTime = null;
+			});
+		};
+		const observer = new MutationObserver(sync);
+		observer.observe(document.body, {
+			childList: true,
+			subtree: true,
+			attributes: true,
+			attributeFilter: ['data-state', 'aria-modal', 'role']
+		});
+		sync();
+		return () => {
+			observer.disconnect();
+			if (frame) cancelAnimationFrame(frame);
+		};
+	});
+
+	$effect(() => {
 		if (typeof window === 'undefined') return;
 		window.addEventListener('pointermove', handleWindowHoverMove, true);
 		window.addEventListener('scroll', handleWindowLayoutHover, true);
@@ -131,6 +156,10 @@
 	function updateHoverFromClientX(clientX: number) {
 		const el = rootEl;
 		if (!el) return;
+		if (hasBlockingProgramSeekOverlay(el)) {
+			hoverTime = null;
+			return;
+		}
 		const rect = el.getBoundingClientRect();
 		if (rect.width <= 0) return;
 		const x = Math.max(0, Math.min(clientX - rect.left, rect.width));
@@ -158,6 +187,10 @@
 		if (dragging || event.pointerType === 'touch') return;
 		const el = rootEl;
 		if (!el) return;
+		if (hasBlockingProgramSeekOverlay(el)) {
+			hoverTime = null;
+			return;
+		}
 		const rect = el.getBoundingClientRect();
 		if (isProgramSeekPointerNear(event.clientX, event.clientY, rect)) {
 			updateHoverFromClientX(event.clientX);
@@ -170,6 +203,10 @@
 		if (dragging || lastPointerType === 'touch') return;
 		const el = rootEl;
 		if (!el) return;
+		if (hasBlockingProgramSeekOverlay(el)) {
+			hoverTime = null;
+			return;
+		}
 		const rect = el.getBoundingClientRect();
 		if (isProgramSeekPointerNear(lastPointerClientX, lastPointerClientY, rect)) {
 			updateHoverFromClientX(lastPointerClientX);
