@@ -6,7 +6,9 @@ import {
 	type BroadcastState
 } from '$lib/entities/broadcast/domain';
 import {
+	buildBroadcastReplayTimeline,
 	broadcastReplayProgramTimeFromAudio,
+	resolveBroadcastReplayPosition,
 	type BroadcastReplayTimeline,
 	type BroadcastReplayTrackMeta
 } from '$lib/entities/broadcast/replay';
@@ -87,7 +89,7 @@ function finiteNumber(value: unknown, fallback = 0): number {
 /** Builds the planned live scale: all playlist items back-to-back from program second 0. */
 export function buildBroadcastLiveProgramBar(
 	state: BroadcastState,
-	options: { canSeek?: boolean } = {}
+	options: { canSeek?: boolean; nowMs?: number } = {}
 ): BroadcastProgramBar {
 	const items = getBroadcastTimelineItems(state);
 	const slots = buildBroadcastSequentialTimeline(items);
@@ -109,7 +111,7 @@ export function buildBroadcastLiveProgramBar(
 			audioStartSeconds: Math.max(0, slot.audioStartSeconds)
 		}));
 	const total = slots.at(-1)?.programEndSeconds ?? 0;
-	return {
+	const plannedBar: BroadcastProgramBar = {
 		version: 1,
 		mode: 'live',
 		broadcastId: state.id,
@@ -117,6 +119,35 @@ export function buildBroadcastLiveProgramBar(
 		canSeek: Boolean(options.canSeek),
 		items: barItems,
 		segments: []
+	};
+	if (state.segments.length === 0) return plannedBar;
+	// The host's actual history: real play/pause/seek/rate segments replace the
+	// planned sequential scale, so pause gaps are visible on the live bar too.
+	const timeline = buildBroadcastReplayTimeline(state);
+	if (timeline.source !== 'segments' || timeline.segments.length === 0) return plannedBar;
+	const segments: BroadcastProgramBarSegment[] = timeline.segments.map((segment) => ({
+		id: segment.id,
+		itemId: segment.itemId || `live-item-${segment.itemIndex}`,
+		itemIndex: segment.itemIndex,
+		title: segment.item.title,
+		programStartSeconds: segment.programStartSeconds,
+		programEndSeconds: segment.programEndSeconds,
+		audioStartSeconds: segment.audioStartSeconds,
+		audioEndSeconds: segment.audioEndSeconds,
+		playbackRate: normalizeBroadcastPlaybackRate(segment.playbackRate)
+	}));
+	const maxEnd = segments.reduce(
+		(max, segment) => Math.max(max, segment.programEndSeconds),
+		timeline.programDurationSeconds
+	);
+	const elapsed =
+		state.startedAt && options.nowMs !== undefined
+			? Math.max(0, Math.floor((options.nowMs - new Date(state.startedAt).getTime()) / 1000))
+			: 0;
+	return {
+		...plannedBar,
+		programDurationSeconds: Math.max(maxEnd, elapsed),
+		segments
 	};
 }
 
@@ -154,7 +185,7 @@ export function buildBroadcastReplayProgramBar(
 
 /** Expands the program bar into ordered runs, inserting striped gap runs for replay pauses. */
 export function getBroadcastProgramBarRuns(bar: BroadcastProgramBar): BroadcastProgramBarRun[] {
-	if (bar.mode === 'live') {
+	if (bar.mode === 'live' && (bar.segments?.length ?? 0) === 0) {
 		return (bar.items ?? [])
 			.slice()
 			.sort((a, b) => a.programStartSeconds - b.programStartSeconds)
@@ -299,6 +330,21 @@ export function broadcastProgramBarTime(
 			: audioSeconds;
 		return clamp(Number.isFinite(value) ? value : 0, 0, duration);
 	}
+	if ((bar.segments?.length ?? 0) > 0) {
+		const liveSegments = bar.segments ?? [];
+		let best: BroadcastProgramBarSegment | null = null;
+		for (const segment of liveSegments) {
+			if (options.itemId && segment.itemId !== options.itemId) continue;
+			if (audioSeconds < segment.audioStartSeconds - 0.01) continue;
+			if (audioSeconds > segment.audioEndSeconds + 0.01) continue;
+			if (!best || segment.programStartSeconds > best.programStartSeconds) best = segment;
+		}
+		if (best) {
+			const rate = normalizeBroadcastPlaybackRate(best.playbackRate);
+			const audio = clamp(audioSeconds, best.audioStartSeconds, best.audioEndSeconds);
+			return clamp(best.programStartSeconds + (audio - best.audioStartSeconds) / rate, 0, duration);
+		}
+	}
 	const items = bar.items ?? [];
 	if (items.length === 0) return 0;
 	const itemId = options.itemId ?? null;
@@ -322,6 +368,28 @@ export function resolveBroadcastLiveProgramSeek(
 	state: BroadcastState,
 	programSeconds: number
 ): BroadcastLiveProgramSeekTarget | null {
+	if (state.segments.length > 0) {
+		const timeline = buildBroadcastReplayTimeline(state);
+		if (timeline.source === 'segments' && timeline.segments.length > 0) {
+			const total = timeline.programDurationSeconds;
+			const t = clamp(Number.isFinite(programSeconds) ? programSeconds : 0, 0, total);
+			const resolution = resolveBroadcastReplayPosition(timeline, t);
+			const segment =
+				resolution.status === 'segment'
+					? resolution.segment
+					: timeline.segments[timeline.segments.length - 1];
+			return {
+				item: segment.item,
+				itemId: segment.itemId,
+				itemIndex: segment.itemIndex,
+				programTimeSeconds: clamp(t, segment.programStartSeconds, segment.programEndSeconds),
+				audioPositionSeconds:
+					resolution.status === 'segment'
+						? resolution.audioPositionSeconds
+						: segment.audioEndSeconds
+			};
+		}
+	}
 	const items = getBroadcastTimelineItems(state);
 	const slots = buildBroadcastSequentialTimeline(items).filter(
 		(slot) =>

@@ -590,7 +590,8 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 		return [...localRows, ...serverRows.filter((row) => !localIds.has(row.id))];
 	});
 	const markerBar = $derived.by<BroadcastProgramBar | null>(() => {
-		if (kind === 'live') return buildBroadcastLiveProgramBar(broadcast);
+		if (kind === 'live')
+			return buildBroadcastLiveProgramBar(broadcast, { nowMs: nowMs - clockSkew });
 		if (kind === 'published') return buildBroadcastReplayProgramBar(replayTimeline, broadcast.id);
 		return null;
 	});
@@ -963,7 +964,8 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 				patch.broadcastPlaybackRate = nextRate;
 			}
 			const nextBar = buildBroadcastLiveProgramBar(broadcast, {
-				canSeek: isHostController && Boolean(broadcast.hostUserId)
+				canSeek: isHostController && Boolean(broadcast.hostUserId),
+				nowMs: nowMs - clockSkew
 			});
 			const currentBar = readBroadcastProgramBar(track);
 			if (
@@ -1894,7 +1896,8 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 			...(kind === 'live'
 				? {
 						broadcastProgramBar: buildBroadcastLiveProgramBar(broadcast, {
-							canSeek: isHostController && Boolean(broadcast.hostUserId)
+							canSeek: isHostController && Boolean(broadcast.hostUserId),
+							nowMs: nowMs - clockSkew
 						})
 					}
 				: {}),
@@ -2105,6 +2108,10 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 			replayCompleted = false;
 			if (replayGapSeekTimer) clearTimeout(replayGapSeekTimer);
 			audioStore.pause();
+			// The gap UI (program bar + «Пропустить паузу») is read from the loaded
+			// replay track. Put the previous replay segment at its end on the deck so
+			// the gap timer sees the same broadcast, then wait in this paused state.
+			loadReplaySegment(gap.previousSegment, gap.previousSegment.audioEndSeconds, false);
 			const gapState = {
 				broadcastId: broadcast.id,
 				programStartSeconds: gap.gapStartSeconds,
