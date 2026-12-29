@@ -44,6 +44,23 @@
 					? strings.broadcasts.badgeReplayUpper
 					: strings.broadcasts.statusEnded
 	);
+	const displayProgress = $derived.by(() => {
+		if (kind !== 'published' || programDurationSeconds <= programProgress.totalSeconds) {
+			return programProgress;
+		}
+		return {
+			...programProgress,
+			totalSeconds: programDurationSeconds,
+			percent:
+				programDurationSeconds > 0
+					? Math.max(
+							0,
+							Math.min(100, (programProgress.listenedSeconds / programDurationSeconds) * 100)
+						)
+					: 0
+		};
+	});
+
 	const statusTone = $derived(
 		kind === 'live'
 			? 'border-red-500/30 bg-red-500/10 text-red-400'
@@ -109,7 +126,7 @@
 		</div>
 		<div class="flex min-w-0 flex-1 items-start gap-2 border-l border-border/50 pl-3">
 			<BroadcastProgressRing
-				percent={programProgress.percent}
+				percent={displayProgress.percent}
 				size="sm"
 				heard={programProgress.listenedSeconds > 0}
 			/>
@@ -120,7 +137,7 @@
 				<p class="mt-0.5 text-[13px] leading-tight font-bold tabular-nums">
 					{formatDuration(programProgress.listenedSeconds)}
 					<span class="block text-[11px] font-normal text-muted-foreground">
-						из {formatDuration(programProgress.totalSeconds)}</span
+						из {formatDuration(displayProgress.totalSeconds)}</span
 					>
 				</p>
 			</div>
