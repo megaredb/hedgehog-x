@@ -19,9 +19,10 @@
 		streaks: { visits: StreakSummary; listening: StreakSummary };
 		standing: UserLeaderboardStanding;
 		showInDonorsList: boolean;
+		anonymousInDonorsList?: boolean;
 	}
 
-	let { streaks, standing, showInDonorsList }: Props = $props();
+	let { streaks, standing, showInDonorsList, anonymousInDonorsList = false }: Props = $props();
 
 	let activeTab = $state<ProfileStatsTab>(
 		profileStatsTabFromQuery(page.url.searchParams.get('tab')) ?? 'listening'
@@ -100,7 +101,19 @@
 		{/each}
 	</div>
 
-	{#if !showInDonorsList}
+	{#if anonymousInDonorsList}
+		<p class="mt-3 text-xs text-muted-foreground">
+			{strings.profile.statsAnonymousNotice}
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- fragment appended to the resolved /profile route -->
+			<a
+				href={`${resolve('/profile')}#donor-privacy`}
+				class="font-medium text-primary hover:underline"
+			>
+				{strings.profile.statsPrivacyLink}
+			</a>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		</p>
+	{:else if !showInDonorsList}
 		<p class="mt-3 text-xs text-muted-foreground">
 			{strings.profile.statsHiddenNotice}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- fragment appended to the resolved /profile route -->

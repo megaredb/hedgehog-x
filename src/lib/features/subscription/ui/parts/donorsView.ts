@@ -17,6 +17,7 @@ export function formatStreakDays(days: number): string {
 
 /** Secondary line under an entry: the other leaderboard metrics stay visible in every tab. */
 export function donorSecondaryLine(entry: PublicDonorEntry, kind: LeaderboardKind): string {
+	if (entry.isAnonymousInTops) return strings.donors.anonymousDetails;
 	const hours = formatListeningHours(entry.listeningSeconds);
 	const streak = formatStreakDays(entry.listeningStreak);
 	const record = formatStreakDays(entry.maxListeningStreak);

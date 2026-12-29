@@ -53,6 +53,7 @@
 					src={resolveUserAvatarSrc(user)}
 					name={user.name}
 					premium={Boolean(user.subscription?.active)}
+					premiumLifetime={Boolean(user.subscription?.isLifetime)}
 					size={48}
 					decorative
 				/>

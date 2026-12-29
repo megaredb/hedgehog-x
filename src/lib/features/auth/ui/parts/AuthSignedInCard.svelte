@@ -8,15 +8,16 @@
 		name: string;
 		image?: string | null;
 		premium?: boolean;
+		premiumLifetime?: boolean;
 		onSignOut: () => void | Promise<void>;
 	}
 
-	let { name, image = null, premium = false, onSignOut }: Props = $props();
+	let { name, image = null, premium = false, premiumLifetime = false, onSignOut }: Props = $props();
 </script>
 
 <div class="space-y-4 rounded-lg border border-border/60 bg-muted/30 p-5 text-center">
 	<div class="flex justify-center">
-		<UserAvatar src={image} {name} {premium} size={56} decorative />
+		<UserAvatar src={image} {name} {premium} {premiumLifetime} size={56} decorative />
 	</div>
 	<div>
 		<p class="font-semibold">{name}</p>

@@ -11,7 +11,11 @@ export const load = async ({ locals }: ServerLoadEvent) => {
 	if (!locals.user) {
 		return {
 			subscription: null,
-			donorPrivacy: { showInDonorsList: true, showDonationAmount: false },
+			donorPrivacy: {
+				showInDonorsList: true,
+				anonymousInDonorsList: false,
+				showDonationAmount: false
+			},
 			registeredAt: null,
 			streaks: null,
 			leaderboardStanding: null,
@@ -30,6 +34,7 @@ export const load = async ({ locals }: ServerLoadEvent) => {
 				.select({
 					createdAt: user.createdAt,
 					showInDonorsList: user.showInDonorsList,
+					anonymousInDonorsList: user.anonymousInDonorsList,
 					showDonationAmount: user.showDonationAmount
 				})
 				.from(user)
@@ -45,6 +50,7 @@ export const load = async ({ locals }: ServerLoadEvent) => {
 		registeredAt: privacyRow?.createdAt?.toISOString() ?? null,
 		donorPrivacy: {
 			showInDonorsList: privacyRow?.showInDonorsList ?? true,
+			anonymousInDonorsList: privacyRow?.anonymousInDonorsList ?? false,
 			showDonationAmount: privacyRow?.showDonationAmount ?? false
 		},
 		streaks,

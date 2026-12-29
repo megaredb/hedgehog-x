@@ -98,6 +98,17 @@ describe('leaderboard statistics formatting', () => {
 		);
 	});
 
+	it('hides all secondary details for an explicitly anonymous top participant', () => {
+		assert.equal(
+			donorSecondaryLine({ ...entry, isAnonymous: true, isAnonymousInTops: true }, 'donations'),
+			'Данные скрыты'
+		);
+		assert.equal(
+			donorSecondaryLine({ ...entry, isAnonymous: true, isAnonymousInTops: true }, 'listening'),
+			'Данные скрыты'
+		);
+	});
+
 	it('shows the remaining metrics for the listening and streak tabs', () => {
 		assert.equal(donorSecondaryLine(entry, 'listening'), 'серия 3 дня · рекорд 10 дней');
 		assert.equal(donorSecondaryLine(entry, 'streaks'), '1 ч · рекорд 10 дней');

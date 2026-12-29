@@ -13,6 +13,7 @@
 		user: { id: string; name: string; image?: string | null };
 		registeredAt: string | null;
 		premium: boolean;
+		premiumLifetime?: boolean;
 		lastProviderLabel: string | null;
 		editDisabled: boolean;
 		onAvatarFile: (file: File) => void;
@@ -23,6 +24,7 @@
 		user,
 		registeredAt,
 		premium,
+		premiumLifetime = false,
 		lastProviderLabel,
 		editDisabled,
 		onAvatarFile,
@@ -92,6 +94,7 @@
 				src={user.image}
 				name={user.name}
 				{premium}
+				{premiumLifetime}
 				size={80}
 				loading="eager"
 				fetchpriority="high"

@@ -6,6 +6,7 @@
 	import { resolveUserAvatarSrc } from '$lib/shared/lib/user-avatar';
 	import type { SiteMirror } from '$lib/shared/types';
 	import {
+		AppearanceSettingsSection,
 		AudioSettingsSection,
 		NetworkSettingsSection,
 		SettingsConfirmDialogs,
@@ -93,6 +94,7 @@
 			userId={settingsUserId}
 			userAvatar={settingsUserAvatar}
 			premium={Boolean(page.data.subscriptionActive)}
+			premiumLifetime={Boolean(page.data.subscriptionLifetime)}
 		/>
 
 		<div class="min-w-0 space-y-5">
@@ -158,6 +160,11 @@
 				onManualSync={sync.handleManualSync}
 				onRemoveQueueItem={sync.removeQueueItem}
 				onClearQueue={sync.openClearQueueModal}
+			/>
+
+			<AppearanceSettingsSection
+				active={activeSection === 'appearance'}
+				snowfallEnabled={Boolean(page.data.snowfallEnabled)}
 			/>
 
 			<div class={activeSection === 'notifications' ? '' : 'hidden'}>

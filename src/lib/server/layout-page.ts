@@ -98,6 +98,7 @@ export const load = async ({ locals, cookies, url }: ServerLoadEvent) => {
 		donorsPageEnabled: featureSettings.donorsPageEnabled,
 		offlineWarmAll: featureSettings.offlineWarmAll,
 		hideChapterNavButtons: featureSettings.hideChapterNavButtons,
+		snowfallEnabled: featureSettings.snowfallEnabled,
 		canSubmitTimecodes,
 		uiCookieDomain,
 		uiCookiePrefix,

@@ -7,6 +7,7 @@
 		Globe,
 		HardDrive,
 		SlidersHorizontal,
+		Snowflake,
 		UserRound,
 		type LucideIcon
 	} from '@lucide/svelte';
@@ -24,23 +25,40 @@
 		userId: string | null;
 		userAvatar: string | null;
 		premium: boolean;
+		premiumLifetime?: boolean;
 	}
 
-	let { activeSection, hasUser, userName, userId, userAvatar, premium }: Props = $props();
+	let {
+		activeSection,
+		hasUser,
+		userName,
+		userId,
+		userAvatar,
+		premium,
+		premiumLifetime = false
+	}: Props = $props();
 
 	const SECTION_ICONS: Record<SettingsSection, LucideIcon> = {
 		audio: SlidersHorizontal,
 		network: Globe,
 		storage: HardDrive,
 		sync: ArrowUpDown,
-		notifications: Bell
+		notifications: Bell,
+		appearance: Snowflake
 	};
 </script>
 
 <aside class="min-w-0 space-y-3 lg:sticky lg:top-24">
 	<Card class="flex-row items-center gap-3 p-3">
 		{#if hasUser}
-			<UserAvatar src={userAvatar} name={userName} {premium} size={48} decorative />
+			<UserAvatar
+				src={userAvatar}
+				name={userName}
+				{premium}
+				{premiumLifetime}
+				size={48}
+				decorative
+			/>
 		{:else}
 			<div
 				class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground"

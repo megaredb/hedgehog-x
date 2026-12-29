@@ -27,6 +27,7 @@ export const user = pgTable('user', {
 	timecodeAccess: text('timecode_access').default('default').notNull(),
 	includeInStats: boolean('include_in_stats').default(true).notNull(),
 	showInDonorsList: boolean('show_in_donors_list').default(true).notNull(),
+	anonymousInDonorsList: boolean('anonymous_in_donors_list').default(false).notNull(),
 	showDonationAmount: boolean('show_donation_amount').default(false).notNull()
 });
 

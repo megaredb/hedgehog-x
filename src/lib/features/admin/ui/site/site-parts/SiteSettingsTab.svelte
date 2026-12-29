@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { CloudDownload, ExternalLink, ListMusic, Radio, Trophy } from '@lucide/svelte';
+	import { CloudDownload, ExternalLink, ListMusic, Radio, Snowflake, Trophy } from '@lucide/svelte';
 	import { adminStrings } from '$lib/shared/constants';
 	import { notifyAutosave, type AutosaveStatus } from '$lib/shared/lib/actions/autosave';
 	import AutosaveStatusPill from '$lib/features/admin/ui/AutosaveStatusPill.svelte';
@@ -16,6 +16,7 @@
 
 	let {
 		hideChapterNavButtons = $bindable(false),
+		snowfallEnabled = $bindable(false),
 		offlineWarmAll = $bindable(false),
 		timecodeSubmissionsEnabled = $bindable(false),
 		timecodeSubmissionsAccessMode = $bindable<'all' | 'whitelist'>('all'),
@@ -27,6 +28,7 @@
 		isFullAdmin = false
 	}: {
 		hideChapterNavButtons?: boolean;
+		snowfallEnabled?: boolean;
 		offlineWarmAll?: boolean;
 		timecodeSubmissionsEnabled?: boolean;
 		timecodeSubmissionsAccessMode?: 'all' | 'whitelist';
@@ -39,6 +41,7 @@
 	} = $props();
 
 	let playerSettingsStatus = $state<AutosaveStatus>('idle');
+	let snowfallStatus = $state<AutosaveStatus>('idle');
 	let offlineWarmStatus = $state<AutosaveStatus>('idle');
 	let timecodeSettingsStatus = $state<AutosaveStatus>('idle');
 	let donorsStatus = $state<AutosaveStatus>('idle');
@@ -90,6 +93,23 @@
 				bind:checked={hideChapterNavButtons}
 				aria-label={adminStrings.sitePlayerHideChapterNavLabel}
 			/>
+		</SiteSettingRow>
+	</SiteSettingsForm>
+</SiteSettingsCard>
+
+<SiteSettingsCard
+	title={adminStrings.siteSnowfallTitle}
+	description={adminStrings.siteSnowfallDesc}
+	icon={Snowflake}
+	status={snowfallStatus}
+>
+	<SiteSettingsForm onStatusChange={(status) => (snowfallStatus = status)}>
+		<input type="hidden" name="snowfallEnabled" value={String(snowfallEnabled)} />
+		<SiteSettingRow
+			label={adminStrings.siteSnowfallToggleLabel}
+			description={adminStrings.siteSnowfallToggleDesc}
+		>
+			<Switch bind:checked={snowfallEnabled} aria-label={adminStrings.siteSnowfallToggleLabel} />
 		</SiteSettingRow>
 	</SiteSettingsForm>
 </SiteSettingsCard>

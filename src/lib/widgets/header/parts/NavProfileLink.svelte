@@ -9,6 +9,7 @@
 		pending,
 		compact = false,
 		subscriptionActive = false,
+		subscriptionLifetime = false,
 		profileHref,
 		onLinkClick
 	}: {
@@ -16,6 +17,7 @@
 		pending: boolean;
 		compact?: boolean;
 		subscriptionActive?: boolean;
+		subscriptionLifetime?: boolean;
 		profileHref: string;
 		onLinkClick: () => void;
 	} = $props();
@@ -55,6 +57,7 @@
 				src={user.image}
 				name={user.name}
 				premium={subscriptionActive}
+				premiumLifetime={subscriptionLifetime}
 				size={subscriptionActive ? 40 : 36}
 				loading="eager"
 				fetchpriority="high"

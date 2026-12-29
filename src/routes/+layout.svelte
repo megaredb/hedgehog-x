@@ -3,6 +3,7 @@
 	import { AppNavigation } from '$lib/widgets/header';
 	import { AppBreadcrumbs } from '$lib/widgets/layout';
 	import { AudioProvider } from '$lib/widgets/audio-player/ui/provider';
+	import Snowfall from '$lib/widgets/snowfall/Snowfall.svelte';
 	import { Tooltip } from 'bits-ui';
 	import { page } from '$app/state';
 	import { browser } from '$app/environment';
@@ -121,6 +122,10 @@
 		</div>
 	</Tooltip.Provider>
 </AudioProvider>
+
+{#if browser}
+	<Snowfall masterEnabled={Boolean(data.snowfallEnabled)} />
+{/if}
 
 {#if ValueChangeOverlay}
 	<ValueChangeOverlay supervisedValues={[displayVolume, displayRate]} />

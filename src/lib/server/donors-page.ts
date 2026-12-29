@@ -38,6 +38,7 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 			? db
 					.select({
 						showInDonorsList: user.showInDonorsList,
+						anonymousInDonorsList: user.anonymousInDonorsList,
 						showDonationAmount: user.showDonationAmount
 					})
 					.from(user)

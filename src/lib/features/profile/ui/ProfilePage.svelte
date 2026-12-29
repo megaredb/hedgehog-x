@@ -38,30 +38,39 @@
 	});
 
 	let showInDonorsList = $derived(data.donorPrivacy?.showInDonorsList ?? true);
+	let anonymousInDonorsList = $derived(data.donorPrivacy?.anonymousInDonorsList ?? false);
 	let showDonationAmount = $derived(data.donorPrivacy?.showDonationAmount ?? false);
 	let savingPrivacy = $state(false);
 	let privacyStatus = $state<{ kind: 'success' | 'error'; text: string } | null>(null);
 
-	async function saveDonorPrivacy(nextShowInList: boolean, nextShowAmount: boolean) {
+	async function saveDonorPrivacy(
+		nextShowInList: boolean,
+		nextShowAmount: boolean,
+		nextAnonymous: boolean
+	) {
 		if (savingPrivacy || !isOnline) return;
 		savingPrivacy = true;
 		privacyStatus = null;
 		const prevList = showInDonorsList;
 		const prevAmount = showDonationAmount;
+		const prevAnonymous = anonymousInDonorsList;
 		showInDonorsList = nextShowInList;
 		showDonationAmount = nextShowAmount;
+		anonymousInDonorsList = nextAnonymous;
 		try {
 			const res = await fetch('/api/user/privacy', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
 					showInDonorsList: nextShowInList,
-					showDonationAmount: nextShowAmount
+					showDonationAmount: nextShowAmount,
+					anonymousInDonorsList: nextAnonymous
 				})
 			});
 			if (!res.ok) {
 				showInDonorsList = prevList;
 				showDonationAmount = prevAmount;
+				anonymousInDonorsList = prevAnonymous;
 				privacyStatus = { kind: 'error', text: strings.profile.privacySaveError };
 				return;
 			}
@@ -71,6 +80,7 @@
 		} catch {
 			showInDonorsList = prevList;
 			showDonationAmount = prevAmount;
+			anonymousInDonorsList = prevAnonymous;
 			privacyStatus = { kind: 'error', text: strings.profile.privacyNetworkError };
 		} finally {
 			savingPrivacy = false;
@@ -189,6 +199,7 @@
 			user={session.user}
 			registeredAt={data.registeredAt}
 			premium={Boolean(data.subscription?.active)}
+			premiumLifetime={Boolean(data.subscription?.isLifetime)}
 			lastProviderLabel={lastProvider?.label ?? null}
 			editDisabled={!isOnline}
 			onAvatarFile={openAvatarCrop}
@@ -200,6 +211,7 @@
 				streaks={data.streaks}
 				standing={data.leaderboardStanding}
 				{showInDonorsList}
+				{anonymousInDonorsList}
 			/>
 		{/if}
 
@@ -218,6 +230,7 @@
 
 		<ProfileDonorPrivacySection
 			{showInDonorsList}
+			{anonymousInDonorsList}
 			{showDonationAmount}
 			saving={savingPrivacy}
 			online={isOnline}

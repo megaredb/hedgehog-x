@@ -55,3 +55,17 @@ describe('notification preferences in the shared preferences sync', () => {
 		assert.equal(merged.updatedAt, 4000);
 	});
 });
+
+describe('snowfall preference in the shared sync', () => {
+	it('accepts a boolean opt-out and exposes it to field timestamps', () => {
+		assert.ok((PREFERENCE_FIELD_KEYS as readonly string[]).includes('snowfall'));
+		const patch = normalizePreferencesPatch(
+			{ snowfall: false, updatedAt: 5000, fieldTimestamps: { snowfall: 5000 } },
+			6000
+		);
+		assert.ok(patch);
+		assert.equal(patch.snowfall, false);
+		assert.equal(patch.fieldTimestamps?.snowfall, 5000);
+		assert.equal(normalizePreferencesPatch({ snowfall: 'yes' }), null);
+	});
+});

@@ -204,6 +204,7 @@ export const GET: RequestHandler = async ({ locals, request }) => {
 					autoAdvance: pref.autoAdvance,
 					wakeLock: pref.wakeLock,
 					reduceMotion: pref.reduceMotion,
+					snowfall: pref.snowfall,
 					volume: pref.volume,
 					lastPlayerState: pref.lastPlayerState ?? null,
 					chapterNotifications: pref.chapterNotifications,

@@ -7,14 +7,27 @@
 
 	interface Props {
 		showInDonorsList: boolean;
+		anonymousInDonorsList: boolean;
 		showDonationAmount: boolean;
 		saving: boolean;
 		online: boolean;
 		status: { kind: 'success' | 'error'; text: string } | null;
-		onChange: (showInList: boolean, showAmount: boolean) => void | Promise<void>;
+		onChange: (
+			showInList: boolean,
+			showAmount: boolean,
+			anonymous: boolean
+		) => void | Promise<void>;
 	}
 
-	let { showInDonorsList, showDonationAmount, saving, online, status, onChange }: Props = $props();
+	let {
+		showInDonorsList,
+		anonymousInDonorsList,
+		showDonationAmount,
+		saving,
+		online,
+		status,
+		onChange
+	}: Props = $props();
 </script>
 
 <Card id="donor-privacy" class="mt-8 gap-0 p-6">
@@ -43,14 +56,37 @@
 			</div>
 			<Switch
 				checked={showInDonorsList}
-				disabled={saving || !online}
-				onCheckedChange={(checked) => void onChange(checked, checked ? showDonationAmount : false)}
+				disabled={saving || !online || anonymousInDonorsList}
+				onCheckedChange={(checked) =>
+					void onChange(checked, checked ? showDonationAmount : false, false)}
 				aria-label={strings.profile.showInDonorsLabel}
 			/>
 		</div>
 
 		<div
-			class="flex items-center justify-between gap-4 rounded-xl border border-border/50 bg-muted/20 p-3.5 {showInDonorsList
+			class="flex items-center justify-between gap-4 rounded-xl border border-border/50 bg-muted/20 p-3.5 {anonymousInDonorsList
+				? 'border-success-500/40 bg-success-500/5'
+				: ''}"
+		>
+			<div class="min-w-0">
+				<p class="text-sm font-medium text-foreground">
+					{strings.profile.anonymousInDonorsLabel}
+				</p>
+				<p class="text-xs text-muted-foreground">
+					{strings.profile.anonymousInDonorsDesc}
+				</p>
+			</div>
+			<Switch
+				checked={anonymousInDonorsList}
+				disabled={saving || !online}
+				onCheckedChange={(checked) => void onChange(false, false, checked)}
+				aria-label={strings.profile.anonymousInDonorsLabel}
+			/>
+		</div>
+
+		<div
+			class="flex items-center justify-between gap-4 rounded-xl border border-border/50 bg-muted/20 p-3.5 {showInDonorsList &&
+			!anonymousInDonorsList
 				? ''
 				: 'opacity-50'}"
 		>
@@ -62,8 +98,8 @@
 			</div>
 			<Switch
 				checked={showDonationAmount}
-				disabled={saving || !online || !showInDonorsList}
-				onCheckedChange={(checked) => void onChange(showInDonorsList, checked)}
+				disabled={saving || !online || !showInDonorsList || anonymousInDonorsList}
+				onCheckedChange={(checked) => void onChange(showInDonorsList, checked, false)}
 				aria-label={strings.profile.showAmountLabel}
 			/>
 		</div>

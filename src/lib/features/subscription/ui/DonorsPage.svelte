@@ -126,12 +126,16 @@
 				<Settings class="h-3.5 w-3.5" />
 				<span>
 					{strings.donors.privacyPrefix}
-					{data.myPrivacy.showInDonorsList
-						? strings.donors.privacyInList
-						: strings.donors.privacyHiddenFromList},
-					{data.myPrivacy.showDonationAmount
-						? strings.donors.privacyAmountVisible
-						: strings.donors.privacyAmountHidden}
+					{#if data.myPrivacy.anonymousInDonorsList}
+						{strings.donors.privacyAnonymous}
+					{:else}
+						{data.myPrivacy.showInDonorsList
+							? strings.donors.privacyInList
+							: strings.donors.privacyHiddenFromList},
+						{data.myPrivacy.showDonationAmount
+							? strings.donors.privacyAmountVisible
+							: strings.donors.privacyAmountHidden}
+					{/if}
 				</span>
 			</a>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->

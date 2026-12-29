@@ -20,9 +20,10 @@ import {
 	PLAYBACK_RATE_STORAGE_KEY,
 	REDUCE_MOTION_STORAGE_KEY,
 	SEEK_STEP_STORAGE_KEY,
+	SNOWFALL_STORAGE_KEY,
 	WAKE_LOCK_STORAGE_KEY
 } from '$lib/shared/constants';
-import { setStoredReduceMotion } from '$lib/shared/settings';
+import { setStoredReduceMotion, setStoredSnowfall } from '$lib/shared/settings';
 import { syncEngine, type SyncFlushTier } from '$lib/features/services/syncEngine';
 import { nextMonotonicTimestamp } from '$lib/features/services/syncQueueCompaction';
 import { compareSyncQueueOrder } from './syncQueueFormat';
@@ -280,6 +281,10 @@ export function createPreferencesSync(
 			}
 		}
 
+		if (typeof remote.snowfall === 'boolean' && typeof document !== 'undefined') {
+			setStoredSnowfall(remote.snowfall);
+		}
+
 		const audioPatch: Partial<UserPreferencesRecord> = {};
 		if (isValidSeekStep(remote.seekStep)) audioPatch.seekStep = remote.seekStep;
 		if (isValidPlaybackRate(remote.playbackRate)) audioPatch.playbackRate = remote.playbackRate;
@@ -361,6 +366,10 @@ export function collectLocalPreferencesSnapshot(): UserPreferencesPatch | null {
 		const reduceRaw = localStorage.getItem(REDUCE_MOTION_STORAGE_KEY);
 		if (reduceRaw === 'true' || reduceRaw === 'false') {
 			patch.reduceMotion = reduceRaw === 'true';
+		}
+		const snowfallRaw = localStorage.getItem(SNOWFALL_STORAGE_KEY);
+		if (snowfallRaw === 'true' || snowfallRaw === 'false') {
+			patch.snowfall = snowfallRaw === 'true';
 		}
 		const audioUiRaw = localStorage.getItem('audio:ui:store');
 		if (audioUiRaw) {

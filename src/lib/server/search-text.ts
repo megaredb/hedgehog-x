@@ -134,6 +134,8 @@ function settingsSectionForKey(key: string): string | null {
 		lower.includes('toastsync')
 	)
 		return 'sync';
+	if (lower.includes('appearance') || lower.includes('snowfall') || lower.includes('снеж'))
+		return 'appearance';
 	if (
 		lower === 'audiosection' ||
 		lower.includes('seekstep') ||

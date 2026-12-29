@@ -30,6 +30,7 @@ export const PREFERENCE_FIELD_KEYS = [
 	'autoAdvance',
 	'wakeLock',
 	'reduceMotion',
+	'snowfall',
 	'volume',
 	'lastPlayerState',
 	...NOTIFICATION_PREFERENCE_FIELD_KEYS
@@ -56,6 +57,7 @@ export interface UserPreferencesPatch {
 	autoAdvance?: boolean;
 	wakeLock?: boolean;
 	reduceMotion?: boolean;
+	snowfall?: boolean;
 	volume?: number;
 	lastPlayerState?: LastPlayerState | null;
 	chapterNotifications?: boolean;
@@ -79,6 +81,7 @@ export interface UserPreferencesRecord {
 	autoAdvance: boolean | null;
 	wakeLock: boolean | null;
 	reduceMotion: boolean | null;
+	snowfall: boolean | null;
 	volume: number | null;
 	lastPlayerState: LastPlayerState | null;
 	chapterNotifications: boolean | null;
@@ -187,6 +190,10 @@ export function normalizePreferencesPatch(
 	}
 	if (typeof row.reduceMotion === 'boolean') {
 		out.reduceMotion = row.reduceMotion;
+		hasField = true;
+	}
+	if (typeof row.snowfall === 'boolean') {
+		out.snowfall = row.snowfall;
 		hasField = true;
 	}
 	if (isValidVolume(row.volume)) {

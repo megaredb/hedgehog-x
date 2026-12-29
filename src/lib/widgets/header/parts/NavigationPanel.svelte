@@ -29,6 +29,7 @@
 			pending={panel.sessionPending}
 			compact={false}
 			subscriptionActive={panel.subscriptionActive}
+			subscriptionLifetime={panel.subscriptionLifetime}
 			profileHref={panel.profileHref}
 			{onLinkClick}
 		/>
@@ -135,6 +136,7 @@
 			pending={panel.sessionPending}
 			{compact}
 			subscriptionActive={panel.subscriptionActive}
+			subscriptionLifetime={panel.subscriptionLifetime}
 			profileHref={panel.profileHref}
 			{onLinkClick}
 		/>

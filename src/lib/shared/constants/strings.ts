@@ -183,6 +183,8 @@ export const strings = {
 		privacyPrefix: 'Приватность:',
 		privacyInList: 'вы в списке',
 		privacyHiddenFromList: 'скрыт из списка',
+		privacyAnonymous: 'анонимно в списке',
+		anonymousDetails: 'Данные скрыты',
 		privacyAmountVisible: 'сумма видна',
 		privacyAmountHidden: 'сумма скрыта',
 		emptyMonthTitle: 'За последние 30 дней пока нет публичных донатов',
@@ -547,6 +549,10 @@ export const strings = {
 		openDonorsLink: 'Открыть топы',
 		donorPrivacySubtitle:
 			'Управляйте тем, как ваши донаты и статистика показываются в публичных топах.',
+		anonymousInDonorsLabel: 'Показывать меня анонимно в топах',
+		anonymousInDonorsDesc:
+			'В публичных топах вы будете отображаться как «Аноним»: имя, аватар и остальные данные скрыты. Этот режим отключает обычное отображение и показ суммы.',
+		statsAnonymousNotice: 'Вы отображаетесь в публичных топах анонимно — как «Аноним».',
 		showInDonorsLabel: 'Показывать меня в публичных топах',
 		showInDonorsDesc:
 			'Если выключено, ваше имя, аватар и статистика скрываются из топов по донатам, прослушиванию и сериям.',
@@ -838,6 +844,11 @@ export const strings = {
 	},
 	settings: {
 		title: 'Настройки',
+		appearanceSection: 'Оформление',
+		appearanceSectionDesc: 'Снежинки и сезонная атмосфера',
+		snowfallToggleLabel: 'Падающие снежинки',
+		snowfallToggleDesc: 'Зимняя анимация по всему сайту. Её можно выключить в любой момент.',
+		appearanceUnavailable: 'Сезонное оформление сейчас отключено.',
 		audioSection: 'Воспроизведение',
 		seekStep: 'Шаг перемотки',
 		seekStepDesc: 'Интервал при нажатии кнопок перемотки в плеере',
@@ -1795,6 +1806,12 @@ export const strings = {
 				title: 'Уведомления',
 				description: 'Push-уведомления, тихая доставка и категории событий',
 				keywords: 'уведомления push telegram настройки событий'
+			},
+			{
+				id: 'appearance',
+				title: 'Оформление',
+				description: 'Снежинки и сезонная атмосфера',
+				keywords: 'снежинки зима новый год оформление снег'
 			}
 		]
 	},

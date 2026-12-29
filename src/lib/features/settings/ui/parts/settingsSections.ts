@@ -23,6 +23,11 @@ export const SETTINGS_SECTIONS = [
 		id: 'notifications',
 		label: 'Уведомления',
 		description: 'Push-уведомления, тихая доставка и категории событий'
+	},
+	{
+		id: 'appearance',
+		label: 'Оформление',
+		description: 'Снежинки и сезонная атмосфера'
 	}
 ] as const;
 

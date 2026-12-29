@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Crown } from '@lucide/svelte';
 	import { cn } from '$lib/shared/lib/utils';
 	import { userAvatarInitial } from '$lib/shared/lib/user-avatar';
 	import { getAvatarMetrics } from './avatar-metrics';
@@ -7,6 +8,8 @@
 		src?: string | null;
 		name?: string | null;
 		premium?: boolean;
+		/** Lifetime subscribers keep the amber infinity frame; regular ones use green + crown. */
+		premiumLifetime?: boolean;
 		size?: number;
 		alt?: string | null;
 		/** Set when the display name is already visible next to the avatar. */
@@ -25,6 +28,7 @@
 		src = null,
 		name = null,
 		premium = false,
+		premiumLifetime = false,
 		size = 40,
 		alt = null,
 		decorative = false,
@@ -64,7 +68,7 @@
 <span
 	class={cn(
 		'relative inline-flex shrink-0 rounded-full align-middle',
-		premium ? 'bg-warning-400' : '',
+		premium ? (premiumLifetime ? 'bg-warning-400' : 'bg-success-700') : '',
 		className
 	)}
 	style={outerStyle}
@@ -75,7 +79,11 @@
 	<span
 		class={cn(
 			'relative flex size-full items-center justify-center overflow-hidden rounded-full font-bold select-none',
-			premium ? 'bg-transparent text-warning-950' : 'bg-primary/10 text-primary'
+			premium
+				? premiumLifetime
+					? 'bg-transparent text-warning-950'
+					: 'bg-transparent text-white'
+				: 'bg-primary/10 text-primary'
 		)}
 		style={`font-size: ${metrics.fallbackFontSize}px;`}
 	>
@@ -100,13 +108,23 @@
 		<span
 			aria-hidden="true"
 			title={premiumLabel}
+			data-slot="avatar-premium-badge"
+			data-premium-kind={premiumLifetime ? 'lifetime' : 'regular'}
 			class={cn(
-				'absolute -right-0.5 -bottom-0.5 z-10 flex items-center justify-center rounded-full bg-warning-400 leading-none font-bold text-warning-950 ring-2 select-none',
+				'absolute -right-0.5 -bottom-0.5 z-10 flex items-center justify-center rounded-full leading-none font-bold ring-2 select-none',
+				premiumLifetime ? 'bg-warning-400 text-warning-950' : 'bg-success-700 text-white',
 				badgeRingClass
 			)}
 			style={`width: ${metrics.badgeSize}px; height: ${metrics.badgeSize}px; font-size: ${metrics.badgeFontSize}px;`}
 		>
-			∞
+			{#if premiumLifetime}
+				∞
+			{:else}
+				<Crown
+					class="shrink-0"
+					style={`width: ${Math.round(metrics.badgeSize * 0.66)}px; height: ${Math.round(metrics.badgeSize * 0.66)}px;`}
+				/>
+			{/if}
 		</span>
 	{/if}
 	{#if isDecorative && premium && premiumLabel.trim()}

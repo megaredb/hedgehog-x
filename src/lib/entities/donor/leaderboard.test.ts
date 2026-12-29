@@ -224,3 +224,54 @@ describe('buildPublicListeningLeaderboard', () => {
 		assert.equal(board.hiddenDonorsCount, 1);
 	});
 });
+
+describe('anonymous public tops', () => {
+	it('includes explicitly anonymous participants without identifying data', () => {
+		const donations = buildPublicDonorLeaderboard(
+			[
+				{
+					donorKey: 'uuid-anon',
+					userId: 'u-anon',
+					userName: 'Секретное имя',
+					userImage: 'https://cdn.example.com/secret.webp',
+					showInDonorsList: false,
+					anonymousInDonorsList: true,
+					showDonationAmount: true,
+					isLifetime: true,
+					totalRub: 5000,
+					donationsCount: 3,
+					lastDonationAt: new Date('2026-11-20T10:00:00Z')
+				}
+			],
+			'all',
+			50
+		);
+		assert.equal(donations.hiddenDonorsCount, 0);
+		const donor = donations.donors[0];
+		assert.equal(donor.displayName, 'Аноним');
+		assert.equal(donor.avatar, null);
+		assert.equal(donor.amountRub, null);
+		assert.equal(donor.isAnonymous, true);
+		assert.equal(donor.isAnonymousInTops, true);
+		assert.equal(donor.isLifetime, false);
+
+		const listening = buildPublicListeningLeaderboard(
+			[
+				listeningRow({
+					userId: 'u-anon',
+					userName: 'Секретное имя',
+					showInDonorsList: false,
+					anonymousInDonorsList: true,
+					isLifetime: true
+				})
+			],
+			'listening',
+			50
+		);
+		assert.equal(listening.hiddenDonorsCount, 0);
+		assert.equal(listening.donors[0].displayName, 'Аноним');
+		assert.equal(listening.donors[0].avatar, null);
+		assert.equal(listening.donors[0].isAnonymousInTops, true);
+		assert.equal(listening.donors[0].isLifetime, false);
+	});
+});

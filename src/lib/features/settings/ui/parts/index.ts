@@ -4,6 +4,7 @@ export { default as SettingsToggleRow } from './SettingsToggleRow.svelte';
 export { default as SettingsSidebar } from './SettingsSidebar.svelte';
 export { default as SettingsToast } from './SettingsToast.svelte';
 export { default as SettingsConfirmDialogs } from './SettingsConfirmDialogs.svelte';
+export { default as AppearanceSettingsSection } from './AppearanceSettingsSection.svelte';
 export { default as AudioSettingsSection } from './AudioSettingsSection.svelte';
 export { default as NetworkSettingsSection } from './NetworkSettingsSection.svelte';
 export { default as StorageSettingsSection } from './StorageSettingsSection.svelte';

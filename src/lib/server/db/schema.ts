@@ -1399,6 +1399,7 @@ export const userPreferences = pgTable('user_preferences', {
 	autoAdvance: boolean('auto_advance'),
 	wakeLock: boolean('wake_lock'),
 	reduceMotion: boolean('reduce_motion'),
+	snowfall: boolean('snowfall'),
 	volume: doublePrecision('volume'),
 	chapterNotifications: boolean('chapter_notifications').notNull().default(true),
 	paymentNotifications: boolean('payment_notifications').notNull().default(true),

@@ -75,6 +75,7 @@
 	let pendingTabTarget = $state<SitePageKey | null>(null);
 	let offlineWarmAll = $state(untrack(() => data.featureSettings.offlineWarmAll));
 	let hideChapterNavButtons = $state(untrack(() => data.featureSettings.hideChapterNavButtons));
+	let snowfallEnabled = $state(untrack(() => data.featureSettings.snowfallEnabled));
 	let timecodeSubmissionsEnabled = $state(
 		untrack(() => data.featureSettings.timecodeSubmissionsEnabled)
 	);
@@ -230,6 +231,7 @@
 	{:else if activePage === 'settings'}
 		<SiteSettingsTab
 			bind:hideChapterNavButtons
+			bind:snowfallEnabled
 			bind:offlineWarmAll
 			bind:timecodeSubmissionsEnabled
 			bind:timecodeSubmissionsAccessMode

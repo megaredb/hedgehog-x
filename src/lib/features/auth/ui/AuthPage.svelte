@@ -75,6 +75,7 @@
 				name={session.user.name}
 				image={session.user.image}
 				premium={Boolean(page.data.subscriptionActive)}
+				premiumLifetime={Boolean(page.data.subscriptionLifetime)}
 				onSignOut={signOut}
 			/>
 			<p class="text-center text-xs text-muted-foreground">

@@ -23,6 +23,7 @@ export interface RawDonorAggregate {
 	userTelegramAvatar?: string | null;
 	userDiscordAvatar?: string | null;
 	showInDonorsList: boolean | null;
+	anonymousInDonorsList?: boolean | null;
 	showDonationAmount: boolean | null;
 	isLifetime: boolean | null;
 	totalRub: number;
@@ -38,6 +39,8 @@ export interface PublicDonorEntry {
 	displayName: string;
 	avatar: string | null;
 	isAnonymous: boolean;
+	/** True when the listener explicitly chose the anonymous top mode. */
+	isAnonymousInTops?: boolean;
 	isLifetime: boolean;
 	/** Null when the donor has not opted in to showing their amount. */
 	amountRub: number | null;
@@ -84,20 +87,27 @@ export function buildPublicDonorLeaderboard(
 	const visible: PublicDonorEntry[] = [];
 
 	for (const row of positive) {
-		if (row.userId && row.showInDonorsList === false) {
+		const anonymousInTops = row.anonymousInDonorsList === true;
+		if (row.userId && row.showInDonorsList === false && !anonymousInTops) {
 			hiddenDonorsCount += 1;
 			continue;
 		}
 		if (safeLimit !== null && visible.length >= safeLimit) continue;
 
-		const isAnonymous = !row.userId || !row.userName?.trim();
-		const canShowAmount = Boolean(row.userId && row.showDonationAmount === true);
+		const isAnonymous = anonymousInTops || !row.userId || !row.userName?.trim();
+		const canShowAmount = Boolean(
+			!anonymousInTops && row.userId && row.showDonationAmount === true
+		);
 
 		visible.push({
 			rank: visible.length + 1,
-			entryId: `donor-${visible.length + 1}-${row.userId ? row.userId.slice(0, 8) : 'anon'}`,
+			entryId: `donor-${visible.length + 1}-${anonymousInTops ? 'anon' : row.userId ? row.userId.slice(0, 8) : 'anon'}`,
 			userId: row.userId,
-			displayName: isAnonymous ? 'Анонимный слушатель' : row.userName!.trim(),
+			displayName: anonymousInTops
+				? 'Аноним'
+				: isAnonymous
+					? 'Анонимный слушатель'
+					: row.userName!.trim(),
 			avatar: isAnonymous
 				? null
 				: resolveUserAvatarSrc({
@@ -107,6 +117,7 @@ export function buildPublicDonorLeaderboard(
 						discordAvatar: row.userDiscordAvatar
 					}),
 			isAnonymous,
+			isAnonymousInTops: anonymousInTops,
 			isLifetime: Boolean(!isAnonymous && row.isLifetime),
 			amountRub: canShowAmount ? Math.round(row.totalRub) : null,
 			donationsCount: Math.max(1, Math.floor(row.donationsCount)),
@@ -134,6 +145,7 @@ export interface RawListeningLeaderboardRow {
 	userTelegramAvatar?: string | null;
 	userDiscordAvatar?: string | null;
 	showInDonorsList: boolean | null;
+	anonymousInDonorsList?: boolean | null;
 	isLifetime: boolean | null;
 	listeningSeconds: number;
 	listeningStreak: number;
@@ -171,26 +183,30 @@ export function buildPublicListeningLeaderboard(
 	const visible: PublicDonorEntry[] = [];
 
 	for (const row of positive) {
-		if (row.showInDonorsList === false) {
+		const anonymousInTops = row.anonymousInDonorsList === true;
+		if (row.showInDonorsList === false && !anonymousInTops) {
 			hiddenDonorsCount += 1;
 			continue;
 		}
 		if (safeLimit !== null && visible.length >= safeLimit) continue;
 
-		const displayName = row.userName?.trim();
+		const displayName = anonymousInTops ? 'Аноним' : row.userName?.trim();
 		visible.push({
 			rank: visible.length + 1,
-			entryId: `${kind}-${visible.length + 1}-${row.userId.slice(0, 8)}`,
+			entryId: `${kind}-${visible.length + 1}-${anonymousInTops ? 'anon' : row.userId.slice(0, 8)}`,
 			userId: row.userId,
 			displayName: displayName || 'Анонимный слушатель',
-			avatar: resolveUserAvatarSrc({
-				customAvatar: row.userCustomAvatar,
-				image: row.userImage,
-				telegramAvatar: row.userTelegramAvatar,
-				discordAvatar: row.userDiscordAvatar
-			}),
-			isAnonymous: !displayName,
-			isLifetime: Boolean(row.isLifetime),
+			avatar: anonymousInTops
+				? null
+				: resolveUserAvatarSrc({
+						customAvatar: row.userCustomAvatar,
+						image: row.userImage,
+						telegramAvatar: row.userTelegramAvatar,
+						discordAvatar: row.userDiscordAvatar
+					}),
+			isAnonymous: anonymousInTops || !displayName,
+			isAnonymousInTops: anonymousInTops,
+			isLifetime: Boolean(!anonymousInTops && row.isLifetime),
 			amountRub: null,
 			donationsCount: 0,
 			lastDonationAt: null,

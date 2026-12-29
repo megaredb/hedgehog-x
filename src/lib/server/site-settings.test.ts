@@ -42,7 +42,8 @@ describe('site settings normalization', () => {
 			offlineWarmAll: false,
 			timecodeSubmissionsEnabled: false,
 			timecodeSubmissionsAccessMode: 'all',
-			hideChapterNavButtons: false
+			hideChapterNavButtons: false,
+			snowfallEnabled: false
 		});
 		assert.deepEqual(
 			normalizeFeatureSettings({
@@ -61,7 +62,8 @@ describe('site settings normalization', () => {
 				offlineWarmAll: false,
 				timecodeSubmissionsEnabled: false,
 				timecodeSubmissionsAccessMode: 'all',
-				hideChapterNavButtons: false
+				hideChapterNavButtons: false,
+				snowfallEnabled: false
 			}
 		);
 		assert.equal(normalizeFeatureSettings({ offlineWarmAll: true }).offlineWarmAll, true);

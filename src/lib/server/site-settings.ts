@@ -35,6 +35,8 @@ export interface FeatureSettings {
 	timecodeSubmissionsAccessMode: 'all' | 'whitelist';
 	/** Hide previous/next chapter buttons in the compact player and mobile drawer. */
 	hideChapterNavButtons: boolean;
+	/** Seasonal site-wide snow celebration. Off hides snow and the user setting. */
+	snowfallEnabled: boolean;
 }
 
 export const DEFAULT_MEDIA_SETTINGS: MediaSettings = {
@@ -61,7 +63,8 @@ export const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
 	offlineWarmAll: false,
 	timecodeSubmissionsEnabled: false,
 	timecodeSubmissionsAccessMode: 'all',
-	hideChapterNavButtons: false
+	hideChapterNavButtons: false,
+	snowfallEnabled: false
 };
 
 export interface CompletionAudioSettings {
@@ -358,7 +361,8 @@ export function normalizeFeatureSettings(value: unknown): FeatureSettings {
 		timecodeSubmissionsEnabled: row.timecodeSubmissionsEnabled === true,
 		timecodeSubmissionsAccessMode:
 			row.timecodeSubmissionsAccessMode === 'whitelist' ? 'whitelist' : 'all',
-		hideChapterNavButtons: row.hideChapterNavButtons === true
+		hideChapterNavButtons: row.hideChapterNavButtons === true,
+		snowfallEnabled: row.snowfallEnabled === true
 	};
 }
 
