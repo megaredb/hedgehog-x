@@ -1764,7 +1764,7 @@ export const strings = {
 		title: 'Поиск по сайту',
 		description: 'Поиск по книгам, главам, иллюстрациям, страницам и настройкам сайта.',
 		trigger: 'Поиск',
-		triggerAria: 'Поиск по сайту (⌘K / Ctrl+K)',
+		triggerAria: 'Поиск ⌘K — открыть поиск по сайту',
 		shortcut: '⌘K',
 		placeholder: 'Книги, главы, иллюстрации, настройки…',
 		inputAria: 'Поисковый запрос',

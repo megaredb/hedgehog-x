@@ -31,31 +31,43 @@ test.describe('UI regressions из объединённого ревью', () =>
 
 		test('/broadcasts сообщает выбранную область и переключает её', async ({ page }) => {
 			await page.goto('/broadcasts', { waitUntil: 'domcontentloaded' });
-			const group = page.getByRole('group', { name: 'Область трансляций' });
+			const group = page.getByRole('tablist', { name: 'Область трансляций' });
 			await expect(group).toBeVisible({ timeout: 15000 });
-			const all = group.getByRole('button', { name: /^Все/ });
-			const official = group.getByRole('button', { name: /^Официальные/ });
-			await expect(all).toHaveAttribute('aria-pressed', 'true');
-			await expect(official).toHaveAttribute('aria-pressed', 'false');
+			const all = group.getByRole('tab', { name: /^Все/ });
+			const official = group.getByRole('tab', { name: /^Официальные/ });
+			await expect(all).toHaveAttribute('aria-selected', 'true');
+			await expect(official).toHaveAttribute('aria-selected', 'false');
 			await official.click();
-			await expect(official).toHaveAttribute('aria-pressed', 'true');
-			await expect(all).toHaveAttribute('aria-pressed', 'false');
+			await expect(official).toHaveAttribute('aria-selected', 'true');
+			await expect(all).toHaveAttribute('aria-selected', 'false');
 			await expect(page).toHaveURL(/[?&]scope=official(?:&|$)/);
 		});
 
 		test('/books/overlord: Сетка/Список >=44px и сообщают состояние', async ({ page }) => {
 			await page.goto('/books/overlord', { waitUntil: 'domcontentloaded' });
-			const grid = page.getByRole('button', { name: 'Сетка', exact: true });
-			const list = page.getByRole('button', { name: 'Список', exact: true });
-			await expect(grid).toBeVisible({ timeout: 15000 });
+			const switcher = page.getByRole('button', { name: 'Вид отображения томов' });
+			await expect(switcher).toBeVisible({ timeout: 15000 });
+			const switchBox = await switcher.boundingBox();
+			expect(switchBox?.width).toBeGreaterThanOrEqual(44);
+			expect(switchBox?.height).toBeGreaterThanOrEqual(44);
+			await switcher.click();
+			const group = page.getByRole('group', { name: 'Вид отображения томов' });
+			await expect(group).toBeVisible();
+			const grid = group.getByRole('button', { name: 'Сетка', exact: true });
+			const list = group.getByRole('button', { name: 'Список', exact: true });
 			await expect(grid).toHaveAttribute('aria-pressed', 'true');
 			await expect(list).toHaveAttribute('aria-pressed', 'false');
-			const box = await grid.boundingBox();
-			expect(box?.width).toBeGreaterThanOrEqual(44);
-			expect(box?.height).toBeGreaterThanOrEqual(44);
+			const gridBox = await grid.boundingBox();
+			const listBox = await list.boundingBox();
+			expect(gridBox?.height).toBeGreaterThanOrEqual(44);
+			expect(listBox?.height).toBeGreaterThanOrEqual(44);
 			await list.click();
-			await expect(list).toHaveAttribute('aria-pressed', 'true');
-			await expect(grid).toHaveAttribute('aria-pressed', 'false');
+			await expect(switcher).toContainText('Список');
+			await switcher.click();
+			await expect(page.getByRole('button', { name: 'Список', exact: true })).toHaveAttribute(
+				'aria-pressed',
+				'true'
+			);
 		});
 	});
 
