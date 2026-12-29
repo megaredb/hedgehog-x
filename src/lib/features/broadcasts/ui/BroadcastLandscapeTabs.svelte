@@ -18,13 +18,21 @@
 		landscapeTab: LandscapeTab;
 		isHost: boolean;
 		isExpanded: boolean;
+		mentionUnreadCount?: number;
 		onSelect: (tab: LandscapeTab) => void;
 		onToggleExpanded: () => void;
 		onCollapseChat: () => void;
 	}
 
-	let { landscapeTab, isHost, isExpanded, onSelect, onToggleExpanded, onCollapseChat }: Props =
-		$props();
+	let {
+		landscapeTab,
+		isHost,
+		isExpanded,
+		mentionUnreadCount = 0,
+		onSelect,
+		onToggleExpanded,
+		onCollapseChat
+	}: Props = $props();
 
 	const baseTabs: TabItem<LandscapeTab>[] = [
 		{ value: 'chat', label: strings.broadcasts.tabChat, icon: MessageCircle },
@@ -33,16 +41,18 @@
 		{ value: 'illustrations', label: strings.broadcasts.tabIllustrations, icon: ImageIcon }
 	];
 	const tabs = $derived<TabItem<LandscapeTab>[]>(
-		isHost
-			? [
-					...baseTabs,
-					{
-						value: 'bookmarks',
-						label: strings.broadcasts.tabBookmarks,
-						icon: BookmarkIcon
-					}
-				]
-			: baseTabs
+		(
+			(isHost
+				? [
+						...baseTabs,
+						{
+							value: 'bookmarks',
+							label: strings.broadcasts.tabBookmarks,
+							icon: BookmarkIcon
+						}
+					]
+				: baseTabs) as TabItem<LandscapeTab>[]
+		).map((item) => (item.value === 'chat' ? { ...item, count: mentionUnreadCount } : item))
 	);
 </script>
 

@@ -8,6 +8,7 @@ export * from './domain';
 export * from './illustrations';
 export * from './list';
 export * from './listen-progress';
+export * from './mentions';
 export * from './moments';
 export * from './playlist';
 export * from './program-bar';

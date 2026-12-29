@@ -78,6 +78,7 @@
 >
 	<BroadcastDesktopTabs
 		{desktopTab}
+		mentionUnreadCount={vm.mentionUnreadCount}
 		{isHost}
 		{canManage}
 		{kind}
@@ -89,6 +90,7 @@
 	/>
 	<BroadcastLandscapeTabs
 		{landscapeTab}
+		mentionUnreadCount={vm.mentionUnreadCount}
 		{isHost}
 		{isExpanded}
 		onSelect={vm.setLandscapeTab}

@@ -17,6 +17,7 @@
 		mobileTab: MobileTab;
 		isHost: boolean;
 		isExpanded: boolean;
+		mentionUnreadCount?: number;
 		/** Community broadcasts show both icons and text on mobile. */
 		mobileLabels?: boolean;
 		onSelect: (tab: MobileTab) => void;
@@ -27,6 +28,7 @@
 		mobileTab,
 		isHost,
 		isExpanded,
+		mentionUnreadCount = 0,
 		mobileLabels = false,
 		onSelect,
 		onToggleExpanded
@@ -40,12 +42,14 @@
 		{ value: 'info', label: strings.broadcasts.tabInfo, icon: Info }
 	];
 	const tabs = $derived<TabItem<MobileTab>[]>(
-		isHost
-			? [
-					...baseTabs,
-					{ value: 'bookmarks', label: strings.broadcasts.tabBookmarks, icon: BookmarkIcon }
-				]
-			: baseTabs
+		(
+			(isHost
+				? [
+						...baseTabs,
+						{ value: 'bookmarks', label: strings.broadcasts.tabBookmarks, icon: BookmarkIcon }
+					]
+				: baseTabs) as TabItem<MobileTab>[]
+		).map((item) => (item.value === 'chat' ? { ...item, count: mentionUnreadCount } : item))
 	);
 </script>
 

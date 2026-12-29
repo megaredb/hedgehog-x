@@ -81,6 +81,7 @@ describe('notificationThumbKind', () => {
 		assert.equal(notificationThumbKind('proposal'), 'proposal');
 		assert.equal(notificationThumbKind('broadcast_official'), 'broadcast');
 		assert.equal(notificationThumbKind('broadcast_community'), 'broadcast');
+		assert.equal(notificationThumbKind('chat_mention'), 'broadcast');
 		assert.equal(notificationThumbKind('new_chapter'), 'book');
 		assert.equal(notificationThumbKind('unknown'), 'book');
 	});
@@ -117,5 +118,14 @@ describe('notification filter value', () => {
 		assert.equal(notificationFilterFromValue('read'), 'read');
 		assert.equal(notificationFilterFromValue('unread'), 'unread');
 		assert.equal(notificationFilterFromValue('anything'), 'unread');
+	});
+});
+
+describe('chat_mention notification kind', () => {
+	it('belongs to broadcasts category and has a label', async () => {
+		const { notificationCategory, notificationKindLabel } =
+			await import('$lib/entities/notification');
+		assert.equal(notificationCategory('chat_mention'), 'broadcasts');
+		assert.equal(notificationKindLabel('chat_mention'), 'Упоминания в чате');
 	});
 });

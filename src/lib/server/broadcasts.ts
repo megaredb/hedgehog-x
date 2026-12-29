@@ -97,6 +97,7 @@ export {
 	activeListenerCount,
 	broadcastViewerCount,
 	broadcastViewerParticipants,
+	broadcastMentionableParticipants,
 	leaveListener,
 	recordBroadcastView,
 	touchBroadcastView,

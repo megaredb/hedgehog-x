@@ -1,9 +1,11 @@
 import { error } from '@sveltejs/kit';
+import { sanitizeDisplayName } from '$lib/shared/lib/utils';
 import { and, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { broadcastProgress } from '$lib/server/db';
 import {
 	activeBroadcastParticipants,
+	broadcastMentionableParticipants,
 	activeListenerCount,
 	broadcastKind,
 	broadcastViewerParticipants,
@@ -47,6 +49,7 @@ export async function loadBroadcastPage(id: string, viewer: App.Locals['user']) 
 		viewersCount,
 		supportPage,
 		participants,
+		mentionableUsers,
 		listeners
 	] = await Promise.all([
 		currentUser
@@ -72,6 +75,9 @@ export async function loadBroadcastPage(id: string, viewer: App.Locals['user']) 
 			: kind === 'published'
 				? broadcastViewerParticipants(state.id)
 				: Promise.resolve([]),
+		kind === 'live' || kind === 'scheduled' || kind === 'published'
+			? broadcastMentionableParticipants(state.id)
+			: Promise.resolve([]),
 		kind === 'live' || kind === 'scheduled' ? activeListenerCount(state.id) : Promise.resolve(0)
 	]);
 
@@ -163,6 +169,7 @@ export async function loadBroadcastPage(id: string, viewer: App.Locals['user']) 
 		hasMoreMessages,
 		viewersCount,
 		participants,
+		mentionableUsers,
 		listeners,
 		support,
 		images,
@@ -171,7 +178,13 @@ export async function loadBroadcastPage(id: string, viewer: App.Locals['user']) 
 		hostBookmarks,
 		hostBookmarksByItem,
 		serverNow: new Date(),
-		user: currentUser ? { id: currentUser.id, name: currentUser.name } : null
+		user: currentUser
+			? {
+					id: currentUser.id,
+					name: currentUser.name,
+					displayName: sanitizeDisplayName(currentUser.customName?.trim() || currentUser.name)
+				}
+			: null
 	};
 }
 

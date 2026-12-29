@@ -68,7 +68,8 @@ import type {
 import {
 	filterChatMessagesAtProgramTime,
 	isChatMessageVisibleAtProgramTime,
-	linkFromText
+	linkFromText,
+	mentionMessageIds
 } from '$lib/entities/broadcast';
 import { isBroadcastChatReadOnly, isBroadcastChatWriteAction } from '$lib/entities/broadcast';
 import {
@@ -162,6 +163,9 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 		role?: string;
 	};
 	let participants = $state<BroadcastParticipant[]>(untrack(() => getData().participants ?? []));
+	let mentionableUsers = $state<BroadcastParticipant[]>(
+		untrack(() => getData().mentionableUsers ?? [])
+	);
 	const support = $derived<SiteSupportSettings>(
 		(data.support as SiteSupportSettings | null) ?? DEFAULT_SUPPORT_SETTINGS
 	);
@@ -413,8 +417,26 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 			: { percentage: 0, downloadedBytes: 0, totalBytes: 0 }
 	);
 
+	const mentionableCandidates = $derived.by(() => {
+		const byId = new Map<string, BroadcastParticipant>();
+		for (const participant of [...participants, ...mentionableUsers]) {
+			if (!byId.has(participant.id)) byId.set(participant.id, participant);
+		}
+		for (const message of messages) {
+			if (!message.userId || byId.has(message.userId)) continue;
+			byId.set(message.userId, {
+				id: message.userId,
+				name: message.name,
+				image: message.avatar ?? null,
+				premium: false,
+				role: message.role
+			});
+		}
+		return [...byId.values()];
+	});
+	const currentUserName = $derived(data.user?.displayName ?? data.user?.name ?? null);
 	const filteredParticipants = $derived(
-		participants.filter(
+		mentionableCandidates.filter(
 			(participant) =>
 				participant.id !== (data.user?.id ?? null) &&
 				participant.name.toLowerCase().includes(mentionQuery.trim().toLowerCase())
@@ -423,7 +445,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 	const knownMentionNames = $derived([
 		...new Set(
 			[
-				...participants
+				...mentionableCandidates
 					.filter((participant) => participant.id !== (data.user?.id ?? null))
 					.map((participant) => participant.name),
 				...mentionTags,
@@ -709,6 +731,51 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 			? messages
 			: filterChatMessagesAtProgramTime(messages, broadcast.startedAt, pageTimelineTime)
 	);
+	const mentionIdsForMe = $derived(mentionMessageIds(visibleMessages, currentUserName));
+	let mentionReadIds = $state<string[]>([]);
+	const mentionUnreadIds = $derived(mentionIdsForMe.filter((id) => !mentionReadIds.includes(id)));
+	const mentionUnreadCount = $derived(mentionUnreadIds.length);
+	const mentionReadStorageKey = $derived(
+		data.user?.id && broadcast.id
+			? 'hedgehog:broadcast-chat-mentions-read:' + data.user.id + ':' + broadcast.id
+			: null
+	);
+	let mentionReadStorageLoaded = '';
+
+	$effect(() => {
+		const key = mentionReadStorageKey;
+		if (typeof localStorage === 'undefined' || !key || mentionReadStorageLoaded === key) return;
+		mentionReadStorageLoaded = key;
+		try {
+			const raw = JSON.parse(localStorage.getItem(key) ?? '[]') as unknown;
+			mentionReadIds = Array.isArray(raw)
+				? raw.filter((id): id is string => typeof id === 'string').slice(-500)
+				: [];
+		} catch {
+			mentionReadIds = [];
+		}
+	});
+
+	$effect(() => {
+		if (
+			typeof localStorage === 'undefined' ||
+			!mentionReadStorageKey ||
+			mentionReadStorageLoaded !== mentionReadStorageKey
+		)
+			return;
+		try {
+			localStorage.setItem(mentionReadStorageKey, JSON.stringify(mentionReadIds.slice(-500)));
+		} catch {
+			// Storage can be unavailable; unread state remains in memory.
+		}
+	});
+
+	function markMentionRead(messageId: string | null) {
+		if (!messageId || mentionReadIds.includes(messageId) || !mentionIdsForMe.includes(messageId))
+			return;
+		mentionReadIds = [...mentionReadIds, messageId].slice(-500);
+	}
+
 	const visiblePinnedMessage = $derived.by(() => {
 		if (!pinnedMessage) return null;
 		if (kind !== 'published' || !chatByRecording) return pinnedMessage;
@@ -1514,10 +1581,25 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 		const elRect = element.getBoundingClientRect();
 		const delta = elRect.top - containerRect.top - (containerRect.height - elRect.height) / 2;
 		messagesEl.scrollTo({ top: messagesEl.scrollTop + delta, behavior: 'smooth' });
+		markMentionRead(messageId);
 		setTimeout(() => {
 			if (highlightedMessageId === messageId) highlightedMessageId = null;
 		}, 1800);
 	}
+
+	let deepLinkedMessageId: string | null = null;
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		const messageId = page.url.searchParams.get('message');
+		if (!messageId || !messagesEl || deepLinkedMessageId === messageId) return;
+		deepLinkedMessageId = messageId;
+		void tick().then(async () => {
+			await scrollToMessage(messageId);
+			const url = new URL(page.url);
+			url.searchParams.delete('message');
+			window.history.replaceState(window.history.state, '', url);
+		});
+	});
 
 	function clearChatError() {
 		chatError = '';
@@ -1566,7 +1648,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 	}
 
 	async function insertUserMention(name: string) {
-		if (name === data.user?.name) return;
+		if (name === currentUserName) return;
 		const input = chatInputEl;
 		const cursor = input?.selectionStart ?? chatText.length;
 		const before = chatText.slice(0, cursor);
@@ -2838,6 +2920,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 				kind = data.kind;
 				messages = data.messages as unknown as ChatMessage[];
 				participants = data.participants ?? [];
+				mentionableUsers = data.mentionableUsers ?? [];
 				hasMoreMessages = data.hasMoreMessages ?? false;
 				serverNow = new Date(data.serverNow).toISOString();
 				clockSkew = Date.now() - new Date(data.serverNow).getTime();
@@ -3015,7 +3098,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 			heartbeatTimeout = setTimeout(async () => {
 				if (!active || document.hidden) return;
 				const currentKind = untrack(() => kind);
-				if (currentKind === 'live' || currentKind === 'scheduled') {
+				if (currentKind === 'live' || currentKind === 'scheduled' || currentKind === 'published') {
 					await heartbeat(currentId, controller.signal);
 				}
 				scheduleHeartbeat(10_000);
@@ -3032,10 +3115,17 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 					clearTimeout(heartbeatTimeout);
 					heartbeatTimeout = null;
 				}
+				if (canWatch) {
+					try {
+						navigator.sendBeacon('/api/broadcasts/' + currentId + '/leave');
+					} catch {
+						// Hidden presence is best-effort.
+					}
+				}
 			} else if (canWatch && active) {
 				schedulePoll(0);
 				const currentKind = untrack(() => kind);
-				if (currentKind === 'live' || currentKind === 'scheduled') {
+				if (currentKind === 'live' || currentKind === 'scheduled' || currentKind === 'published') {
 					void heartbeat(currentId, controller.signal);
 				}
 				scheduleHeartbeat(10_000);
@@ -3045,7 +3135,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 		if (canWatch) {
 			if (!document.hidden) {
 				schedulePoll(2000);
-				if (initialKind === 'live' || initialKind === 'scheduled')
+				if (initialKind === 'live' || initialKind === 'scheduled' || initialKind === 'published')
 					void heartbeat(currentId, controller.signal);
 				scheduleHeartbeat(10_000);
 			}
@@ -3470,6 +3560,13 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 		get visibleMessages() {
 			return visibleMessages;
 		},
+		get mentionUnreadCount() {
+			return mentionUnreadCount;
+		},
+		get mentionUnreadIds() {
+			return mentionUnreadIds;
+		},
+		markMentionRead,
 		get selectedImageId() {
 			return selectedImageId;
 		},

@@ -136,7 +136,6 @@
 		mutedUserIds={vm.mutedUserIds}
 		chatNotice={vm.chatNotice}
 		{currentUserId}
-		currentUserName={data.user?.name ?? null}
 		{mentionPattern}
 		images={vm.programImages}
 		moments={vm.broadcastMoments}
@@ -146,6 +145,8 @@
 		startedAt={broadcast.startedAt}
 		replaySegments={vm.replaySegments}
 		{highlightedMessageId}
+		mentionUnreadIds={vm.mentionUnreadIds}
+		onMentionRead={vm.markMentionRead}
 		{canModerateChat}
 		canSaveClips={data.subscribed || data.isAdmin}
 		{clipSaveStatus}

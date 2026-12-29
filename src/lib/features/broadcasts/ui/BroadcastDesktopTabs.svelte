@@ -20,6 +20,7 @@
 		canManage?: boolean;
 		kind: string;
 		isExpanded: boolean;
+		mentionUnreadCount?: number;
 		onSelect: (tab: DesktopTab) => void;
 		onEndBroadcast: () => void;
 		onToggleExpanded: () => void;
@@ -32,6 +33,7 @@
 		canManage = false,
 		kind,
 		isExpanded,
+		mentionUnreadCount = 0,
 		onSelect,
 		onEndBroadcast,
 		onToggleExpanded,
@@ -44,12 +46,14 @@
 		{ value: 'info', label: strings.broadcasts.tabInfo, icon: Info }
 	];
 	const tabs = $derived<TabItem<DesktopTab>[]>(
-		isHost
-			? [
-					...baseTabs,
-					{ value: 'bookmarks', label: strings.broadcasts.tabBookmarks, icon: BookmarkIcon }
-				]
-			: baseTabs
+		(
+			(isHost
+				? [
+						...baseTabs,
+						{ value: 'bookmarks', label: strings.broadcasts.tabBookmarks, icon: BookmarkIcon }
+					]
+				: baseTabs) as TabItem<DesktopTab>[]
+		).map((item) => (item.value === 'chat' ? { ...item, count: mentionUnreadCount } : item))
 	);
 </script>
 

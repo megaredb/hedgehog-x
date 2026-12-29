@@ -341,6 +341,7 @@
 		{/if}
 		<BroadcastMobileTabs
 			mobileTab={mobileDrawerTab ?? mobileTab}
+			mentionUnreadCount={vm.mentionUnreadCount}
 			{isHost}
 			{isExpanded}
 			mobileLabels={Boolean(broadcast.hostUserId)}

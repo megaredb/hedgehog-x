@@ -16,7 +16,7 @@
 	import ChatListScrollButtons from './chat-parts/ChatListScrollButtons.svelte';
 	import ChatListSelectionBar from './chat-parts/ChatListSelectionBar.svelte';
 	import ChatListSkeleton from './chat-parts/ChatListSkeleton.svelte';
-	import { mentionMessageIds, selectedMessagesText } from './chat-parts/chatListHelpers';
+	import { selectedMessagesText } from './chat-parts/chatListHelpers';
 
 	interface Props {
 		messagesEl?: HTMLDivElement | null;
@@ -30,8 +30,9 @@
 		mutedUserIds?: ReadonlySet<string>;
 		chatNotice?: string | null;
 		currentUserId: string | null;
-		currentUserName?: string | null;
 		mentionPattern: RegExp | null;
+		mentionUnreadIds: string[];
+		onMentionRead: (id: string) => void;
 		images: BroadcastIllustration[];
 		moments: BroadcastProgramMoment[];
 		reactionEmojis: string[];
@@ -76,8 +77,9 @@
 		mutedUserIds,
 		chatNotice = null,
 		currentUserId,
-		currentUserName = null,
 		mentionPattern,
+		mentionUnreadIds,
+		onMentionRead,
 		images,
 		moments,
 		reactionEmojis,
@@ -122,7 +124,6 @@
 	let selectedMessageIds = $state<string[]>([]);
 	let deletingSelection = $state(false);
 	let awayFromBottom = $state(false);
-	let seenMentionIds = $state<string[]>([]);
 	const readOnly = $derived(isBroadcastChatReadOnly(kind));
 
 	$effect(() => {
@@ -131,10 +132,27 @@
 		if (selectedMessageIds.length > 0) selectedMessageIds = [];
 	});
 
-	const allMentionMessageIds = $derived(mentionMessageIds(visibleMessages, currentUserName));
-	const remainingMentionIds = $derived(
-		allMentionMessageIds.filter((id) => !seenMentionIds.includes(id))
-	);
+	$effect(() => {
+		if (typeof IntersectionObserver === 'undefined') return;
+		const root = messagesEl;
+		const ids = mentionUnreadIds;
+		if (!root || ids.length === 0) return;
+		const observer = new IntersectionObserver(
+			(entries) => {
+				for (const entry of entries) {
+					if (!entry.isIntersecting) continue;
+					const messageId = entry.target.getAttribute('data-message-id');
+					if (messageId) onMentionRead(messageId);
+				}
+			},
+			{ root, threshold: 0.55 }
+		);
+		for (const id of ids) {
+			const element = root.querySelector<HTMLElement>('[data-message-id="' + id + '"]');
+			if (element) observer.observe(element);
+		}
+		return () => observer.disconnect();
+	});
 
 	function enterSelectionMode(messageId: string) {
 		if (readOnly) return;
@@ -162,9 +180,8 @@
 	}
 
 	function jumpToNextMention() {
-		const id = remainingMentionIds[0];
+		const id = mentionUnreadIds[0];
 		if (!id) return;
-		seenMentionIds = [...seenMentionIds, id];
 		void onScrollToMessage(id);
 	}
 
@@ -296,7 +313,7 @@
 	{/if}
 	{#if !selectionMode}
 		<ChatListScrollButtons
-			mentionCount={remainingMentionIds.length}
+			mentionCount={mentionUnreadIds.length}
 			{awayFromBottom}
 			onNextMention={jumpToNextMention}
 			onJumpToBottom={jumpToBottom}

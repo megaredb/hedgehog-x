@@ -25,6 +25,7 @@ import {
 import type { ChatMuteEntry, ChatPinnedMessage, MyChatMute } from '$lib/entities/chat';
 import type { BroadcastChatMessage } from '$lib/entities/broadcast';
 import { invalidateActiveBroadcastCache } from '$lib/server/broadcast-state';
+import { notifyBroadcastChatMentions } from '$lib/server/broadcast-mentions';
 import { loadBroadcastGifMap, loadBroadcastStickerMap } from '$lib/server/broadcast-chat-assets';
 import type { BroadcastChatGif, BroadcastChatSticker } from '$lib/entities/broadcast';
 import {
@@ -814,6 +815,13 @@ export async function addMessage(
 			.where(eq(broadcastMessages.id, inserted.id))
 			.catch(() => {});
 	}
+	await notifyBroadcastChatMentions({
+		broadcastId,
+		messageId: inserted.id,
+		body,
+		senderId: userId,
+		senderName: resolveDisplayName(profile?.customName, profile?.name)
+	});
 	return {
 		error: null,
 		message: {

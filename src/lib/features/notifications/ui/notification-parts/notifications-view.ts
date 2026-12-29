@@ -48,7 +48,8 @@ export function notificationThumbKind(kind: string): NotificationThumbKind {
 	if (kind === 'payment') return 'payment';
 	if (kind === 'system') return 'system';
 	if (kind === 'proposal') return 'proposal';
-	if (kind === 'broadcast_official' || kind === 'broadcast_community') return 'broadcast';
+	if (kind === 'broadcast_official' || kind === 'broadcast_community' || kind === 'chat_mention')
+		return 'broadcast';
 	return 'book';
 }
 

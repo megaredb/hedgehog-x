@@ -321,7 +321,7 @@
 	<DrawerContent
 		id={contentId}
 		tabindex={-1}
-		style="touch-action: pan-y"
+		style={frameless ? 'touch-action: none' : 'touch-action: pan-y'}
 		hideHandle
 		{overlayClass}
 		class={cn(
@@ -377,7 +377,7 @@
 			<div
 				bind:this={bodyEl}
 				data-slot="bottom-drawer-body"
-				data-vaul-no-drag=""
+				data-vaul-no-drag={frameless ? undefined : ''}
 				class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5"
 				onscroll={updateScrollEdges}
 				onwheel={handleDrawerWheel}
