@@ -129,6 +129,7 @@
 		onReorderProgramItems={vm.hostReorderProgramItems}
 		{onEditProgram}
 		hideHeading={drawerMode}
+		embedded={drawerMode}
 		className={`${desktopTab === 'program' ? 'lg:flex' : 'lg:hidden'} ${
 			mobileTab === 'program' ? 'max-lg:portrait:flex' : 'max-lg:portrait:hidden'
 		} ${landscapeTab === 'program' ? 'max-lg:landscape:flex' : 'max-lg:landscape:hidden'}`}

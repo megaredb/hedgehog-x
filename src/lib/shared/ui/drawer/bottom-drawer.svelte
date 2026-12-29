@@ -10,6 +10,7 @@
 		open: boolean;
 		title: string;
 		description?: string;
+		leading?: Snippet;
 		trailing?: Snippet;
 		children: Snippet;
 		footer?: Snippet;
@@ -29,6 +30,7 @@
 		open,
 		title,
 		description,
+		leading,
 		trailing,
 		children,
 		footer,
@@ -313,13 +315,16 @@
 					aria-hidden="true"
 				></div>
 				<div class="flex items-center justify-between gap-3 px-1">
-					<div class="min-w-0">
-						<DrawerTitle class="text-lg font-bold tracking-tight">{title}</DrawerTitle>
-						{#if description}
-							<DrawerDescription class="text-xs text-muted-foreground"
-								>{description}</DrawerDescription
-							>
-						{/if}
+					<div class="flex min-w-0 flex-1 items-start gap-1.5">
+						{@render leading?.()}
+						<div class="min-w-0">
+							<DrawerTitle class="text-lg font-bold tracking-tight">{title}</DrawerTitle>
+							{#if description}
+								<DrawerDescription class="text-xs text-muted-foreground"
+									>{description}</DrawerDescription
+								>
+							{/if}
+						</div>
 					</div>
 					{@render trailing?.()}
 				</div>

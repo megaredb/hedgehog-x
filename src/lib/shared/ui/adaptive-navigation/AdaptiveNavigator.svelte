@@ -68,6 +68,21 @@
 	let desktopDirection = $state<1 | -1>(1);
 	let previousOpen = false;
 	let interactedSinceOpen = $state(false);
+
+	// During a replace transition the outgoing page stays absolutely positioned
+	// so it does not inflate the grid height until its fly-out finishes. This
+	// lets the drawer height animate together with the page slide.
+	function flyOutAbsolute(
+		node: Element,
+		options: { x: string; duration: number; opacity?: number }
+	) {
+		const el = node as HTMLElement;
+		el.style.position = 'absolute';
+		el.style.top = '0';
+		el.style.left = '0';
+		el.style.width = '100%';
+		return fly(node, options);
+	}
 	$effect(() => {
 		// A restored draft (forceDirty at open) must never turn an untouched form
 		// into dirty. Only an actual user edit can arm the close guard.
@@ -303,7 +318,11 @@
 							class="col-start-1 row-start-1 min-w-0"
 							data-nav-content
 							in:fly={{ x: direction > 0 ? '100%' : '-100%', duration: 220, opacity: 1 }}
-							out:fly={{ x: direction > 0 ? '-100%' : '100%', duration: 200, opacity: 1 }}
+							out:flyOutAbsolute={{
+								x: direction > 0 ? '-100%' : '100%',
+								duration: 200,
+								opacity: 1
+							}}
 						>
 							{@render item.content(api)}
 						</div>
@@ -345,7 +364,7 @@
 										duration: 220,
 										opacity: 1
 									}}
-									out:fly={{
+									out:flyOutAbsolute={{
 										x: desktopDirection > 0 ? '-100%' : '100%',
 										duration: 200,
 										opacity: 1
@@ -394,14 +413,18 @@
 				</div>
 			</div>
 
-			<div class="grid min-w-0 overflow-x-hidden">
+			<div class="relative grid min-w-0 overflow-x-hidden">
 				{#if activeDesktopItem}
 					{#key activeDesktopId}
 						<div
 							class="col-start-1 row-start-1 min-w-0"
 							data-nav-content
 							in:fly={{ x: desktopDirection > 0 ? '100%' : '-100%', duration: 220, opacity: 1 }}
-							out:fly={{ x: desktopDirection > 0 ? '-100%' : '100%', duration: 200, opacity: 1 }}
+							out:flyOutAbsolute={{
+								x: desktopDirection > 0 ? '-100%' : '100%',
+								duration: 200,
+								opacity: 1
+							}}
 						>
 							{@render activeDesktopItem.content(api)}
 						</div>

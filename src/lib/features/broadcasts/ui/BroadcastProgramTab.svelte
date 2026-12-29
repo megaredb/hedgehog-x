@@ -25,6 +25,8 @@
 		onReorderProgramItems?: (itemIds: string[]) => boolean | void | Promise<boolean | void>;
 		onEditProgram?: () => void;
 		hideHeading?: boolean;
+		/** Inside the mobile drawer the outer drawer body owns scrolling. */
+		embedded?: boolean;
 	}
 
 	let {
@@ -45,7 +47,8 @@
 		onRemoveProgramItem,
 		onReorderProgramItems,
 		onEditProgram,
-		hideHeading = false
+		hideHeading = false,
+		embedded = false
 	}: Props = $props();
 
 	const programProgress = $derived(
@@ -56,7 +59,11 @@
 	);
 </script>
 
-<div class="hidden min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3 {className}">
+<div
+	class="hidden min-h-0 flex-1 flex-col p-3 {embedded
+		? 'overflow-y-visible'
+		: 'overflow-y-auto overscroll-contain'} {className}"
+>
 	<h2 class="sr-only">{strings.broadcasts.tabProgram}</h2>
 	<BroadcastProgramSummary
 		{kind}

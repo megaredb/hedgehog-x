@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { pageTitle, strings } from '$lib/shared/constants';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { ArrowLeft } from '@lucide/svelte';
 	import { page } from '$app/state';
+	import { fly } from 'svelte/transition';
 	import { audioStore } from '$lib/features/audio-player';
 	import { BlurhashImage } from '$lib/shared/ui/common';
 	import { ImageLightbox } from '$lib/shared/ui/lightbox';
@@ -29,11 +31,13 @@
 	const vm = useBroadcastPage(() => data);
 	let endBroadcastConfirmOpen = $state(false);
 	let mobileDrawerTab = $state<'illustrations' | 'program' | 'info' | 'bookmarks' | null>(null);
+	let mobileDrawerOpen = $state(false);
 	let mobileChaptersOpen = $state(false);
 	let mobileChapterPickerRef = $state<{ confirm: () => void } | null>(null);
 	let mobileChapterPickerCount = $state(0);
 	let mobileChaptersApplying = $state(false);
 	let mobileChaptersError = $state('');
+	let mobileChaptersDirection = $state<1 | -1>(1);
 	let endingBroadcast = $state(false);
 	let programEditOpen = $state(false);
 	let programEditData = $state<BroadcastsNewPageData | null>(null);
@@ -89,6 +93,7 @@
 				);
 			}
 			programEditData = payload as BroadcastsNewPageData;
+			mobileDrawerOpen = false;
 			mobileDrawerTab = null;
 			programEditOpen = true;
 		} catch (error) {
@@ -173,12 +178,27 @@
 	}
 
 	function openMobileChapters() {
+		mobileChaptersDirection = 1;
 		mobileChaptersOpen = true;
 		mobileChapterPickerCount = 0;
 		mobileChaptersError = '';
 	}
 
+	function mobileChapterFlyOut(node: Element) {
+		const el = node as HTMLElement;
+		el.style.position = 'absolute';
+		el.style.top = '0';
+		el.style.left = '0';
+		el.style.width = '100%';
+		return fly(node, {
+			x: mobileChaptersDirection > 0 ? '-100%' : '100%',
+			duration: 200,
+			opacity: 1
+		});
+	}
+
 	function closeMobileChapters() {
+		if (mobileChaptersOpen) mobileChaptersDirection = -1;
 		mobileChaptersOpen = false;
 		mobileChapterPickerCount = 0;
 		mobileChaptersError = '';
@@ -187,25 +207,37 @@
 	function handleMobileTabSelect(tab: (typeof vm)['mobileTab']) {
 		closeMobileChapters();
 		if (tab === 'overview' || tab === 'chat') {
-			mobileDrawerTab = null;
+			mobileDrawerOpen = false;
 			setMobileTab(tab);
 			return;
 		}
 		// The tab content opens as a drawer over the current page; the active
 		// mobile background (overview/chat) must stay untouched underneath it.
 		mobileDrawerTab = tab;
+		mobileDrawerOpen = true;
 	}
 
 	function closeMobileTabDrawer() {
-		closeMobileChapters();
+		mobileDrawerOpen = false;
+	}
+
+	function handleMobileDrawerAnimationEnd(nextOpen: boolean) {
+		if (nextOpen || mobileDrawerOpen) return;
 		mobileDrawerTab = null;
+		closeMobileChapters();
 	}
 
 	$effect(() => {
-		if (mobileTab !== 'overview' && mobileTab !== 'chat' && mobileDrawerTab === null) {
+		if (
+			mobileTab !== 'overview' &&
+			mobileTab !== 'chat' &&
+			mobileDrawerTab === null &&
+			!mobileDrawerOpen
+		) {
 			// Deep link ?tab=program still opens the drawer, but never changes
 			// the underlying page behind it.
 			mobileDrawerTab = mobileTab;
+			mobileDrawerOpen = true;
 			setMobileTab('overview');
 		}
 	});
@@ -229,6 +261,17 @@
 		if (!endingBroadcast) endBroadcastConfirmOpen = false;
 	}
 </script>
+
+{#snippet mobileDrawerBack()}
+	<button
+		type="button"
+		class="-ml-1 inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+		aria-label={strings.common.back}
+		onclick={closeMobileChapters}
+	>
+		<ArrowLeft class="size-4" />
+	</button>
+{/snippet}
 
 <svelte:window onkeydown={handleExpandedKeydown} />
 
@@ -344,7 +387,9 @@
 
 			{#if mobileDrawerTab}
 				<BottomDrawer
-					open={Boolean(mobileDrawerTab)}
+					open={mobileDrawerOpen}
+					onAnimationEnd={handleMobileDrawerAnimationEnd}
+					leading={mobileChaptersOpen ? mobileDrawerBack : undefined}
 					title={mobileDrawerTab === 'program' && mobileChaptersOpen
 						? strings.broadcasts.programDialogTitle
 						: mobileDrawerTab === 'illustrations'
@@ -375,55 +420,71 @@
 								openPreviewLightbox();
 							}}
 						/>
-					{:else if mobileDrawerTab === 'program' && mobileChaptersOpen}
-						<div class="flex flex-col gap-3">
-							<Button variant="ghost" size="sm" class="self-start" onclick={closeMobileChapters}>
-								{strings.common.back}
-							</Button>
-							{#if mobileChaptersError}
-								<p
-									role="alert"
-									class="rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1.5 text-[11px] text-destructive"
-								>
-									{mobileChaptersError}
-								</p>
-							{/if}
-							<BroadcastChapterPickerContent
-								bind:this={mobileChapterPickerRef}
-								library={data.hostLibrary ?? []}
-								remaining={mobileChaptersRemaining}
-								mode="edit"
-								initialSelectedIds={broadcast.items.map((item) => item.chapterId)}
-								disabledChapterIds={mobileProgramLockedChapterIds}
-								chapterProgressById={mobileProgramChapterProgressById}
-								currentChapterId={mobileProgramCurrentChapterId}
-								onSelectionChange={(count) => (mobileChapterPickerCount = count)}
-								onAdd={(ids) => void applyMobileChapterSelection(ids)}
-							/>
-							<Button
-								type="button"
-								class="w-full justify-center"
-								disabled={mobileChapterPickerCount === 0 || mobileChaptersApplying}
-								onclick={() => mobileChapterPickerRef?.confirm()}
-							>
-								{#if mobileChapterPickerCount > 0}
-									{strings.broadcasts.pickAction}
-									{mobileChapterPickerCount}
-									{pluralRu(mobileChapterPickerCount, ...strings.broadcasts.programChapterForms)}
-								{:else}
-									{strings.broadcasts.pickAction}
-								{/if}
-							</Button>
-						</div>
 					{:else}
-						<BroadcastDetailSidebar
-							{vm}
-							{data}
-							{requestEndBroadcast}
-							onEditProgram={openMobileChapters}
-							drawerMode
-							mobileTabOverride={mobileDrawerTab}
-						/>
+						<div class="relative grid min-w-0">
+							{#key mobileChaptersOpen}
+								<div
+									class="col-start-1 row-start-1 min-w-0"
+									in:fly={{
+										x: mobileChaptersDirection > 0 ? '100%' : '-100%',
+										duration: 220,
+										opacity: 1
+									}}
+									out:mobileChapterFlyOut
+								>
+									{#if mobileDrawerTab === 'program' && mobileChaptersOpen}
+										<div class="flex flex-col gap-3">
+											{#if mobileChaptersError}
+												<p
+													role="alert"
+													class="rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1.5 text-[11px] text-destructive"
+												>
+													{mobileChaptersError}
+												</p>
+											{/if}
+											<BroadcastChapterPickerContent
+												bind:this={mobileChapterPickerRef}
+												library={data.hostLibrary ?? []}
+												remaining={mobileChaptersRemaining}
+												mode="edit"
+												initialSelectedIds={broadcast.items.map((item) => item.chapterId)}
+												disabledChapterIds={mobileProgramLockedChapterIds}
+												chapterProgressById={mobileProgramChapterProgressById}
+												currentChapterId={mobileProgramCurrentChapterId}
+												onSelectionChange={(count) => (mobileChapterPickerCount = count)}
+												onAdd={(ids) => void applyMobileChapterSelection(ids)}
+											/>
+											<Button
+												type="button"
+												class="w-full justify-center"
+												disabled={mobileChapterPickerCount === 0 || mobileChaptersApplying}
+												onclick={() => mobileChapterPickerRef?.confirm()}
+											>
+												{#if mobileChapterPickerCount > 0}
+													{strings.broadcasts.pickAction}
+													{mobileChapterPickerCount}
+													{pluralRu(
+														mobileChapterPickerCount,
+														...strings.broadcasts.programChapterForms
+													)}
+												{:else}
+													{strings.broadcasts.pickAction}
+												{/if}
+											</Button>
+										</div>
+									{:else}
+										<BroadcastDetailSidebar
+											{vm}
+											{data}
+											{requestEndBroadcast}
+											onEditProgram={openMobileChapters}
+											drawerMode
+											mobileTabOverride={mobileDrawerTab}
+										/>
+									{/if}
+								</div>
+							{/key}
+						</div>
 					{/if}
 				</BottomDrawer>
 			{:else}
