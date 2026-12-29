@@ -30,9 +30,9 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 
 	const [leaderboard, privacyRows] = await Promise.all([
 		kind === 'listening'
-			? getListeningLeaderboard(leaderboardLimit)
+			? getListeningLeaderboard(leaderboardLimit, new Date(), period)
 			: kind === 'streaks'
-				? getStreakLeaderboard(leaderboardLimit)
+				? getStreakLeaderboard(leaderboardLimit, new Date(), period)
 				: getDonorLeaderboardWithListeningStats(period, leaderboardLimit),
 		locals.user
 			? db

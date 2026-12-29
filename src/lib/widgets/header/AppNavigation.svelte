@@ -282,7 +282,7 @@
 					{ href: resolve('/community'), icon: Users, label: strings.nav.community },
 					{ href: resolve('/support'), icon: Heart, label: strings.nav.support },
 					...(showDonorsLink
-						? [{ href: resolve('/donors'), icon: Trophy, label: 'Топ донатеров' }]
+						? [{ href: resolve('/donors'), icon: Trophy, label: strings.nav.topUsers }]
 						: []),
 					{ href: resolve('/about'), icon: Info, label: strings.nav.about }
 				]

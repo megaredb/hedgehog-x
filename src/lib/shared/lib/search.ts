@@ -10,7 +10,9 @@ export const SEARCH_GROUP_KEYS = [
 	'illustrations',
 	'pages',
 	'menu',
-	'settings'
+	'settings',
+	'interface',
+	'admin'
 ] as const;
 
 export type SearchGroupKey = (typeof SEARCH_GROUP_KEYS)[number];
@@ -22,6 +24,8 @@ export interface SearchResultItem {
 	href: string;
 	imageUrl?: string | null;
 	blurhash?: string | null;
+	/** Optional element id on the destination page to scroll into view. */
+	anchor?: string;
 }
 
 export interface SearchResultGroup {
@@ -33,6 +37,7 @@ export interface SearchResponse {
 	query: string;
 	total: number;
 	groups: SearchResultGroup[];
+	spoilers?: boolean;
 }
 
 /** Collapses whitespace before validating/searching; the raw URL value is never trusted. */

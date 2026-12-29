@@ -51,7 +51,8 @@ export async function recordUserVisitDay(userId: string, now: Date = new Date())
  */
 export async function loadListeningStreaksForUsers(
 	userIds?: readonly string[],
-	now: Date = new Date()
+	now: Date = new Date(),
+	sinceDate?: string
 ): Promise<Map<string, StreakSummary>> {
 	const ids = userIds ? Array.from(new Set(userIds.filter(Boolean))) : null;
 	if (ids && ids.length === 0) return new Map();
@@ -103,11 +104,17 @@ export async function loadListeningStreaksForUsers(
 		}
 		dates.add(date);
 	};
-	for (const row of dailyRows) addDate(row.userId, row.date);
-	for (const row of sessionRows) addDate(row.userId, moscowDateKey(row.startedAt));
+	const dateAllowed = (date: string) => !sinceDate || date >= sinceDate;
+	for (const row of dailyRows) if (dateAllowed(row.date)) addDate(row.userId, row.date);
+	for (const row of sessionRows) {
+		const date = moscowDateKey(row.startedAt);
+		if (dateAllowed(date)) addDate(row.userId, date);
+	}
 	for (const row of historyRows) {
-		addDate(row.userId, moscowDateKey(row.startedAt));
-		addDate(row.userId, moscowDateKey(row.endedAt));
+		const startedDate = moscowDateKey(row.startedAt);
+		const endedDate = moscowDateKey(row.endedAt);
+		if (dateAllowed(startedDate)) addDate(row.userId, startedDate);
+		if (dateAllowed(endedDate)) addDate(row.userId, endedDate);
 	}
 
 	const today = moscowDateKey(now);

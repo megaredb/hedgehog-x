@@ -29,6 +29,7 @@ import {
 	type PublicListeningSummary
 } from '$lib/entities/donor';
 import { loadListeningStreaksForUsers } from '$lib/server/streaks';
+import { moscowDateKey } from '$lib/entities/listening';
 
 export interface DonationSummary {
 	totalRub: number;
@@ -350,8 +351,11 @@ const EMPTY_LEADERBOARD = (kind: 'listening' | 'streaks'): PublicDonorLeaderboar
 /** Top listeners by all-time listening time from daily_listening_stats. */
 export async function getListeningLeaderboard(
 	limit: number | null = 50,
-	now = new Date()
+	now = new Date(),
+	period: DonorPeriod = 'all'
 ): Promise<PublicDonorLeaderboard> {
+	const sinceDate =
+		period === 'month' ? moscowDateKey(new Date(now.getTime() - 29 * 86_400_000)) : null;
 	const rows = await db
 		.select({
 			userId: dailyListeningStats.userId,
@@ -369,7 +373,11 @@ export async function getListeningLeaderboard(
 		.from(dailyListeningStats)
 		.innerJoin(user, eq(dailyListeningStats.userId, user.id))
 		.leftJoin(subscriptions, eq(user.id, subscriptions.userId))
-		.where(isNotNull(dailyListeningStats.userId))
+		.where(
+			sinceDate
+				? and(isNotNull(dailyListeningStats.userId), gte(dailyListeningStats.date, sinceDate))
+				: isNotNull(dailyListeningStats.userId)
+		)
 		.groupBy(
 			dailyListeningStats.userId,
 			user.name,
@@ -387,7 +395,7 @@ export async function getListeningLeaderboard(
 
 	const ids = rows.flatMap((row) => (row.userId ? [row.userId] : []));
 	if (ids.length === 0) return EMPTY_LEADERBOARD('listening');
-	const streaks = await loadListeningStreaksForUsers(ids, now);
+	const streaks = await loadListeningStreaksForUsers(ids, now, sinceDate ?? undefined);
 	return buildPublicListeningLeaderboard(
 		rows.flatMap((row) => {
 			if (!row.userId) return [];
@@ -415,9 +423,12 @@ export async function getListeningLeaderboard(
 /** Top listeners by their current listening streak (longest record breaks ties). */
 export async function getStreakLeaderboard(
 	limit: number | null = 50,
-	now = new Date()
+	now = new Date(),
+	period: DonorPeriod = 'all'
 ): Promise<PublicDonorLeaderboard> {
-	const streaks = await loadListeningStreaksForUsers(undefined, now);
+	const sinceDate =
+		period === 'month' ? moscowDateKey(new Date(now.getTime() - 29 * 86_400_000)) : null;
+	const streaks = await loadListeningStreaksForUsers(undefined, now, sinceDate ?? undefined);
 	const ids = Array.from(streaks.entries())
 		.filter(([, summary]) => summary.current > 0 || summary.max > 0)
 		.sort(([aId, a], [bId, b]) => b.current - a.current || b.max - a.max || aId.localeCompare(bId))

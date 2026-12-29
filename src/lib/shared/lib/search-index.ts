@@ -73,6 +73,13 @@ const MENU_ENTRIES: SearchStaticEntry[] = [
 		access: 'user'
 	},
 	{
+		id: 'menu-users-top',
+		group: 'menu',
+		title: strings.nav.topUsers,
+		href: '/donors',
+		keywords: 'топ пользователей топ донатеров рейтинг'
+	},
+	{
 		id: 'menu-subscription',
 		group: 'menu',
 		title: strings.breadcrumbs.subscription,

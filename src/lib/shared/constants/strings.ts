@@ -265,6 +265,7 @@ export const strings = {
 		history: 'История',
 		downloads: 'Загрузки',
 		notifications: 'Уведомления',
+		topUsers: 'Топ пользователей',
 		community: 'Сообщество',
 		support: 'Поддержать',
 		about: 'О сайте',
@@ -524,6 +525,9 @@ export const strings = {
 		deleteOffline: 'Удаление аккаунта недоступно в офлайн-режиме',
 		lastSignIn: (provider: string) => `Последний вход: ${provider}`,
 		userIdLabel: 'ID пользователя',
+		copyUserId: 'Скопировать ID пользователя',
+		copyUserIdShort: 'Копировать',
+		userIdCopied: 'ID скопирован',
 		registeredAtLabel: 'Дата регистрации',
 		authMethodsHeading: 'Способы входа',
 		authMethodsSubtitle:
@@ -1730,8 +1734,14 @@ export const strings = {
 			illustrations: 'Иллюстрации',
 			pages: 'Страницы',
 			menu: 'Разделы',
-			settings: 'Настройки'
+			settings: 'Настройки',
+			interface: 'Тексты интерфейса',
+			admin: 'Админка'
 		},
+		filterAria: 'Фильтр результатов по типу',
+		filterAll: 'Все',
+		spoilersLabel: 'Учитывать спойлеры',
+		spoilersHint: 'Показывать заблюренные иллюстрации в результатах',
 		bookKind: 'Книга',
 		pageKind: 'Страница',
 		chapterPrefix: (number: number) => `Глава ${number}`,

@@ -34,11 +34,13 @@ import {
 	type SearchResultItem
 } from '$lib/shared/lib/search';
 import { searchStaticGroups } from '$lib/shared/lib/search-index';
+import { searchTextGroups } from '$lib/server/search-text';
 
 export interface SiteSearchViewer {
 	userId: string | null;
 	isAdmin: boolean;
 	donorsVisible: boolean;
+	includeSpoilers?: boolean;
 }
 
 /** ILIKE without lower(): works with Cyrillic collations and is still index-friendly for title prefix hits. */
@@ -185,7 +187,7 @@ export async function searchSite(query: string, viewer: SiteSearchViewer): Promi
 				and(
 					eq(volumes.published, true),
 					ilike(illustrations.caption, pattern),
-					canRevealIllustrationSql(viewer.userId)
+					viewer.includeSpoilers ? undefined : canRevealIllustrationSql(viewer.userId)
 				)
 			)
 			.orderBy(
@@ -278,7 +280,12 @@ export async function searchSite(query: string, viewer: SiteSearchViewer): Promi
 	addGroup('pages', [...dbPageItems, ...(staticByKey.get('pages') ?? [])].slice(0, limit));
 	addGroup('menu', staticByKey.get('menu') ?? []);
 	addGroup('settings', staticByKey.get('settings') ?? []);
+	for (const group of searchTextGroups(q, {
+		signedIn: viewer.userId !== null,
+		isAdmin: viewer.isAdmin
+	}))
+		addGroup(group.key, group.items);
 
 	const total = groups.reduce((sum, group) => sum + group.items.length, 0);
-	return { query: q, total, groups };
+	return { query: q, total, groups, spoilers: Boolean(viewer.includeSpoilers) };
 }

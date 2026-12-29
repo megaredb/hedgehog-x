@@ -5,6 +5,7 @@
 		BookOpen,
 		Compass,
 		CornerDownLeft,
+		Eye,
 		FileText,
 		Image,
 		Layers,
@@ -12,10 +13,13 @@
 		LoaderCircle,
 		Search,
 		Settings,
+		Shield,
+		Type,
 		X
 	} from '@lucide/svelte';
 	import type { LucideIcon } from '@lucide/svelte';
 	import * as Dialog from '$lib/shared/ui/dialog';
+	import { Switch } from '$lib/shared/ui/switch';
 	import { strings } from '$lib/shared/constants';
 	import {
 		SEARCH_QUERY_MAX_LENGTH,
@@ -42,7 +46,9 @@
 		illustrations: strings.search.groups.illustrations,
 		pages: strings.search.groups.pages,
 		menu: strings.search.groups.menu,
-		settings: strings.search.groups.settings
+		settings: strings.search.groups.settings,
+		interface: strings.search.groups.interface,
+		admin: strings.search.groups.admin
 	};
 	const GROUP_ICONS: Record<SearchGroupKey, LucideIcon> = {
 		books: BookOpen,
@@ -51,7 +57,9 @@
 		illustrations: Image,
 		pages: FileText,
 		menu: Compass,
-		settings: Settings
+		settings: Settings,
+		interface: Type,
+		admin: Shield
 	};
 
 	let inputEl = $state<HTMLInputElement | null>(null);
@@ -61,14 +69,24 @@
 	let loading = $state(false);
 	let failed = $state(false);
 	let activeIndex = $state(0);
+	let filter = $state<'all' | SearchGroupKey>('all');
+	let spoilers = $state(false);
 
 	const queryValue = $derived(normalizeSearchQuery(query));
 	const tooShort = $derived(queryValue.length > 0 && queryValue.length < SEARCH_QUERY_MIN_LENGTH);
-	const resultResponse = $derived(response && response.query === queryValue ? response : null);
-	const flatItems = $derived(flattenSearchGroups(resultResponse?.groups ?? []));
+	const resultResponse = $derived(
+		response && response.query === queryValue && Boolean(response.spoilers) === spoilers
+			? response
+			: null
+	);
+	const responseGroups = $derived(resultResponse?.groups ?? []);
+	const visibleGroups = $derived(
+		filter === 'all' ? responseGroups : responseGroups.filter((group) => group.key === filter)
+	);
+	const flatItems = $derived(flattenSearchGroups(visibleGroups));
 	const indexedGroups = $derived.by(() => {
 		let index = 0;
-		return (resultResponse?.groups ?? []).map((group) => ({
+		return visibleGroups.map((group) => ({
 			key: group.key,
 			items: group.items.map((item) => ({ item, index: index++ }))
 		}));
@@ -88,9 +106,12 @@
 			loading = false;
 			failed = false;
 			activeIndex = 0;
+			filter = 'all';
+			spoilers = false;
 			return;
 		}
 		const value = queryValue;
+		const includeSpoilers = spoilers;
 		if (value.length < SEARCH_QUERY_MIN_LENGTH) {
 			response = null;
 			loading = false;
@@ -106,7 +127,7 @@
 		const controller = new AbortController();
 		let disposed = false;
 		const timer = setTimeout(() => {
-			fetch(`/api/search?q=${encodeURIComponent(value)}`, {
+			fetch(`/api/search?q=${encodeURIComponent(value)}${includeSpoilers ? '&spoilers=1' : ''}`, {
 				signal: controller.signal,
 				cache: 'no-store'
 			})
@@ -119,6 +140,9 @@
 					response = data;
 					loading = false;
 					activeIndex = 0;
+					if (filter !== 'all' && !data.groups.some((group) => group.key === filter)) {
+						filter = 'all';
+					}
 					if (resultsEl) resultsEl.scrollTop = 0;
 				})
 				.catch(() => {
@@ -167,6 +191,43 @@
 		}
 	}
 
+	function normalizedElementText(value: string): string {
+		return value.replace(/\s+/g, ' ').trim().toLocaleLowerCase('ru-RU');
+	}
+
+	function findSearchTarget(title: string): HTMLElement | null {
+		const needle = normalizedElementText(title).replace(/…$/, '');
+		if (!needle) return null;
+		const selector = 'h1,h2,h3,h4,h5,h6,p,span,strong,dt,dd,label,button,a,summary,li,th,td';
+		let match: HTMLElement | null = null;
+		let matchLength = Number.POSITIVE_INFINITY;
+		for (const candidate of document.querySelectorAll<HTMLElement>(selector)) {
+			if (candidate.closest('[role="dialog"],[aria-hidden="true"]')) continue;
+			const text = normalizedElementText(candidate.textContent ?? '');
+			if (!text || (text !== needle && !(needle.length >= 8 && text.includes(needle)))) continue;
+			const rect = candidate.getBoundingClientRect();
+			if (rect.width === 0 || rect.height === 0) continue;
+			if (text.length < matchLength) {
+				match = candidate;
+				matchLength = text.length;
+			}
+		}
+		return match;
+	}
+
+	async function waitForSearchTarget(item: SearchResultItem): Promise<HTMLElement | null> {
+		const deadline = Date.now() + 2500;
+		while (Date.now() < deadline) {
+			await tick();
+			const anchor = item.anchor ? document.getElementById(item.anchor) : null;
+			if (anchor) return anchor;
+			const textMatch = findSearchTarget(item.title);
+			if (textMatch) return textMatch;
+			await new Promise((resolve) => setTimeout(resolve, 100));
+		}
+		return null;
+	}
+
 	async function openResult(item: SearchResultItem) {
 		open = false;
 		try {
@@ -174,7 +235,23 @@
 			await goto(item.href);
 		} catch {
 			// Navigation errors are surfaced by SvelteKit's error boundary.
+			return;
 		}
+		const target = await waitForSearchTarget(item);
+		if (!target) return;
+		target.scrollIntoView({
+			block: 'center',
+			behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+		});
+		target.setAttribute('data-search-target', 'true');
+		window.setTimeout(() => target.removeAttribute('data-search-target'), 1600);
+	}
+
+	function selectFilter(next: 'all' | SearchGroupKey) {
+		filter = next;
+		activeIndex = 0;
+		if (resultsEl) resultsEl.scrollTop = 0;
+		inputEl?.focus();
 	}
 
 	function clearQuery() {
@@ -230,6 +307,56 @@
 				class="hidden shrink-0 rounded border border-border/70 bg-muted/60 px-1.5 py-0.5 font-sans text-[10px] font-medium text-muted-foreground sm:inline-block"
 				>{strings.search.shortcut}</kbd
 			>
+		</div>
+
+		<div
+			class="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border/60 px-3 py-2 sm:px-4"
+		>
+			<div
+				class="flex flex-wrap items-center gap-1"
+				role="group"
+				aria-label={strings.search.filterAria}
+			>
+				<button
+					type="button"
+					aria-pressed={filter === 'all'}
+					class="h-7 cursor-pointer rounded-full border px-2.5 text-xs transition {filter === 'all'
+						? 'border-primary/40 bg-primary/15 text-foreground'
+						: 'border-border/60 bg-muted/30 text-muted-foreground hover:text-foreground'}"
+					onclick={() => selectFilter('all')}
+				>
+					{strings.search.filterAll}
+				</button>
+				{#each responseGroups as group (group.key)}
+					<button
+						type="button"
+						data-search-filter={group.key}
+						aria-pressed={filter === group.key}
+						class="h-7 cursor-pointer rounded-full border px-2.5 text-xs transition {filter ===
+						group.key
+							? 'border-primary/40 bg-primary/15 text-foreground'
+							: 'border-border/60 bg-muted/30 text-muted-foreground hover:text-foreground'}"
+						onclick={() => selectFilter(group.key)}
+					>
+						{GROUP_LABELS[group.key]} <span class="opacity-60">{group.items.length}</span>
+					</button>
+				{/each}
+			</div>
+			<label
+				class="ml-auto flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground"
+				title={strings.search.spoilersHint}
+			>
+				<Eye class="size-3.5" aria-hidden="true" />
+				<span>{strings.search.spoilersLabel}</span>
+				<Switch
+					checked={spoilers}
+					onCheckedChange={(next) => {
+						spoilers = next;
+						activeIndex = 0;
+					}}
+					aria-label={strings.search.spoilersLabel}
+				/>
+			</label>
 		</div>
 
 		<div bind:this={resultsEl} class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
@@ -334,9 +461,9 @@
 			class="flex shrink-0 items-center justify-between gap-2 border-t border-border/60 px-4 py-2 text-[11px] text-muted-foreground"
 		>
 			<span class="truncate">{strings.search.keyboardHint}</span>
-			{#if resultResponse && resultResponse.total > 0}
+			{#if resultResponse && flatItems.length > 0}
 				<span aria-live="polite" class="shrink-0">
-					{strings.search.total(resultResponse.total)}
+					{strings.search.total(flatItems.length)}
 				</span>
 			{/if}
 		</div>

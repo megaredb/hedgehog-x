@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Card } from '$lib/shared/ui/card';
-	import { Pencil } from '@lucide/svelte';
+	import { Check, Copy, Pencil } from '@lucide/svelte';
+	import { CopyFeedback } from '$lib/features/client';
 	import { Button } from '$lib/shared/ui/button';
 	import { UserAvatar } from '$lib/shared/ui/common';
 	import { strings } from '$lib/shared/constants';
@@ -16,6 +17,7 @@
 	}
 
 	let { user, registeredAt, premium, lastProviderLabel, editDisabled, onEdit }: Props = $props();
+	const copyFeedback = new CopyFeedback();
 </script>
 
 <Card class="mt-8 gap-0 p-6">
@@ -57,7 +59,28 @@
 			<dt class="text-xs tracking-wide text-muted-foreground uppercase">
 				{strings.profile.userIdLabel}
 			</dt>
-			<dd class="mt-1 font-mono text-xs break-all text-foreground">{user.id}</dd>
+			<dd
+				class="mt-1 flex items-start justify-between gap-2 font-mono text-xs break-all text-foreground"
+			>
+				<span>{user.id}</span>
+				<Button
+					size="sm"
+					variant="ghost"
+					class="h-7 shrink-0 gap-1 px-2 text-xs"
+					onclick={() => void copyFeedback.copy(user.id, 'user-id')}
+					aria-label={copyFeedback.isCopied('user-id')
+						? strings.profile.userIdCopied
+						: strings.profile.copyUserId}
+				>
+					{#if copyFeedback.isCopied('user-id')}
+						<Check class="h-3.5 w-3.5" aria-hidden="true" />
+						{strings.profile.userIdCopied}
+					{:else}
+						<Copy class="h-3.5 w-3.5" aria-hidden="true" />
+						{strings.profile.copyUserIdShort}
+					{/if}
+				</Button>
+			</dd>
 		</div>
 		<div class="rounded-lg bg-muted/40 p-3">
 			<dt class="text-xs tracking-wide text-muted-foreground uppercase">

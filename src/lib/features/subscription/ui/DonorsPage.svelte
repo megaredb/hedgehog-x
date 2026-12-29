@@ -36,7 +36,7 @@
 	function leaderboardHref(kind: LeaderboardKind, period: DonorPeriod): string {
 		const query: string[] = [];
 		if (kind !== 'donations') query.push(`tab=${kind}`);
-		if (kind !== 'streaks' && period === 'month') query.push('period=month');
+		if (period === 'month') query.push('period=month');
 		return query.length ? `${resolve('/donors')}?${query.join('&')}` : resolve('/donors');
 	}
 
@@ -115,9 +115,7 @@
 	<div class="mb-6 flex flex-col gap-3">
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<Tabs items={kindTabs} ariaLabel={strings.donors.kindAria} mobileLabels />
-			{#if data.kind === 'donations'}
-				<Tabs items={periodTabs} ariaLabel={strings.donors.periodAria} mobileLabels />
-			{/if}
+			<Tabs items={periodTabs} ariaLabel={strings.donors.periodAria} mobileLabels />
 		</div>
 		{#if data.myPrivacy}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- fragment appended to the resolved /profile route -->

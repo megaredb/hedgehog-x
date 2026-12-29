@@ -56,7 +56,8 @@ export const GET: RequestHandler = async ({ locals, url, getClientAddress }) => 
 		const result = await searchSite(query, {
 			userId: locals.user?.id ?? null,
 			isAdmin: isAdminRole(locals.user?.role),
-			donorsVisible: features.donorsPageEnabled
+			donorsVisible: features.donorsPageEnabled,
+			includeSpoilers: url.searchParams.get('spoilers') === '1'
 		});
 		return json(result, { headers: NO_STORE_HEADERS });
 	} catch (error) {
