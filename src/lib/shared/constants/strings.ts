@@ -563,7 +563,6 @@ export const strings = {
 			'Сессия давно открыта. Выйдите из аккаунта и войдите снова, чтобы добавить passkey.',
 		passkeyReauthBtn: 'Выйти и войти снова',
 		passkeyDeleteFailed: 'Не удалось удалить passkey',
-		passkeyLoading: 'Загрузка passkey…',
 		passkeyUnsupported: 'Этот браузер не поддерживает passkey',
 		unavailableOffline: 'Недоступно в офлайн-режиме',
 		cannotUnlinkLast: 'Нельзя отвязать последний способ входа',

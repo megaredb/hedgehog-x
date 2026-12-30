@@ -214,8 +214,6 @@
 
 	{#if !supported}
 		<p class="mt-3 text-sm text-muted-foreground">{strings.profile.passkeyUnsupported}</p>
-	{:else if loading}
-		<p class="mt-3 text-sm text-muted-foreground">{strings.profile.passkeyLoading}</p>
 	{:else if passkeys.length === 0}
 		<p class="mt-3 text-sm text-muted-foreground">{strings.profile.passkeyEmpty}</p>
 	{/if}
