@@ -11,10 +11,18 @@ import {
  * элементов, переходы, поиск, плеер, моменты, PWA, уведомления/Telegram,
  * поддержка, привязка TON-кошелька и модалка Boosty с QR-кодом.
  */
+/**
+ * Гайд по сайту: автостарт после входа, 48 шагов — обход всех пунктов главного меню
+ * и их страниц, подсветка реальных элементов, press-эффект на пунктах меню,
+ * поиск, плеер, моменты, PWA, уведомления/Telegram, поддержка, кошелёк и Boosty.
+ */
 const STEP_IDS = [
 	'welcome',
 	'search',
 	'searchResults',
+	'menuHome',
+	'home',
+	'menuCatalog',
 	'catalog',
 	'book',
 	'volume',
@@ -23,19 +31,39 @@ const STEP_IDS = [
 	'preciseSeek',
 	'moments',
 	'chapterDownload',
+	'menuBroadcasts',
+	'broadcasts',
+	'menuBookmarks',
 	'bookmarks',
+	'menuHistory',
 	'history',
+	'menuDownloads',
 	'downloads',
-	'pwa',
-	'profile',
+	'menuNotifications',
 	'notifications',
-	'notificationSettings',
-	'subscription',
+	'menuCommunity',
+	'community',
+	'menuSupport',
 	'support',
 	'walletLink',
 	'boosty',
 	'telegramQr',
-	'broadcasts',
+	'menuDonors',
+	'donors',
+	'menuAbout',
+	'about',
+	'menuSubscription',
+	'subscription',
+	'menuAdmin',
+	'admin',
+	'menuProfile',
+	'profile',
+	'menuMore',
+	'menuSettings',
+	'settings',
+	'notificationSettings',
+	'pwa',
+	'menuFeedback',
 	'finale'
 ] as const;
 
@@ -43,28 +71,51 @@ const PATH_PATTERNS: Record<(typeof STEP_IDS)[number], RegExp> = {
 	welcome: /\/books$/,
 	search: /\/books$/,
 	searchResults: /\/books$/,
+	menuHome: /\/books$/,
+	home: /\/$/,
+	menuCatalog: /\/$/,
 	catalog: /\/books$/,
 	book: /\/books\/[^/]+$/,
-	volume: /\/books\/[^/]+\/[^/]+$/,
-	chapters: /\/books\/[^/]+\/[^/]+$/,
-	player: /\/books\/[^/]+\/[^/]+$/,
-	preciseSeek: /\/books\/[^/]+\/[^/]+$/,
-	moments: /\/books\/[^/]+\/[^/]+$/,
-	chapterDownload: /\/books\/[^/]+\/[^/]+$/,
+	volume: /\/books\/[^/]+\/[^/]+(?:\?.*)?$/,
+	chapters: /\/books\/[^/]+\/[^/]+(?:\?.*)?$/,
+	player: /\/books\/[^/]+\/[^/]+(?:\?.*)?$/,
+	preciseSeek: /\/books\/[^/]+\/[^/]+(?:\?.*)?$/,
+	moments: /\/books\/[^/]+\/[^/]+(?:\?.*)?$/,
+	chapterDownload: /\/books\/[^/]+\/[^/]+(?:\?.*)?$/,
+	menuBroadcasts: /\/books\/[^/]+\/[^/]+(?:\?.*)?$/,
+	broadcasts: /\/broadcasts$/,
+	menuBookmarks: /\/broadcasts$/,
 	bookmarks: /\/bookmarks$/,
+	menuHistory: /\/bookmarks$/,
 	history: /\/history$/,
+	menuDownloads: /\/history$/,
 	downloads: /\/downloads$/,
-	pwa: /\/settings\?section=storage$/,
-	profile: /\/profile$/,
+	menuNotifications: /\/downloads$/,
 	notifications: /\/notifications$/,
-	notificationSettings: /\/settings\?section=notifications$/,
-	subscription: /\/subscription$/,
+	menuCommunity: /\/notifications$/,
+	community: /\/community$/,
+	menuSupport: /\/community$/,
 	support: /\/support$/,
 	walletLink: /\/support$/,
 	boosty: /\/support$/,
 	telegramQr: /\/support$/,
-	broadcasts: /\/broadcasts$/,
-	finale: /\/broadcasts$/
+	menuDonors: /\/support$/,
+	donors: /\/donors$/,
+	menuAbout: /\/donors$/,
+	about: /\/about$/,
+	menuSubscription: /\/about$/,
+	subscription: /\/subscription$/,
+	menuAdmin: /\/subscription$/,
+	admin: /\/admin$/,
+	menuProfile: /\/admin$/,
+	profile: /\/profile$/,
+	menuMore: /\/profile$/,
+	menuSettings: /\/profile$/,
+	settings: /\/settings$/,
+	notificationSettings: /\/settings\?section=notifications$/,
+	pwa: /\/settings\?section=storage$/,
+	menuFeedback: /\/settings\?section=storage$/,
+	finale: /\/settings\?section=storage$/
 };
 
 function panel(page: Page) {
@@ -86,6 +137,8 @@ function boxesOverlap(
 
 async function openGuide(page: Page): Promise<void> {
 	await page.goto('/books', { waitUntil: 'domcontentloaded' });
+	// Auto-start runs after hydration; give the effect a beat before deciding whether to open it manually.
+	await page.waitForTimeout(600);
 	if ((await panel(page).count()) > 0) {
 		await expect(panel(page)).toHaveAttribute('data-guide-step', 'welcome');
 		return;
@@ -146,7 +199,7 @@ test.describe('Гайд по сайту', () => {
 		return Boolean(row?.completed);
 	}
 
-	test('после входа автостартует, проходит все 25 шагов и навсегда сохраняет завершение', async ({
+	test('после входа автостартует, проходит все 48 шагов и навсегда сохраняет завершение', async ({
 		page,
 		browser
 	}) => {
@@ -196,6 +249,33 @@ test.describe('Гайд по сайту', () => {
 				).toBe(false);
 			}
 
+			if (id.startsWith('menu')) {
+				await expect(page.locator('[data-guide-press]')).toHaveCount(1);
+			}
+			if (id.startsWith('menu')) {
+				await page.evaluate(() => {
+					const state = window as unknown as {
+						__guideMenuClicks?: string[];
+						__guideMenuClicksWatched?: boolean;
+					};
+					state.__guideMenuClicks = [];
+					if (!state.__guideMenuClicksWatched) {
+						state.__guideMenuClicksWatched = true;
+						document.addEventListener(
+							'click',
+							(event) => {
+								if (!(event.target instanceof Element)) return;
+								const guide = event.target
+									.closest('[data-guide^="nav-"]')
+									?.getAttribute('data-guide');
+								if (guide) state.__guideMenuClicks?.push(guide);
+							},
+							true
+						);
+					}
+				});
+			}
+
 			// В дефолтном конфиге озвучек нет: кнопка Play должна отсутствовать.
 			await expect(stepPanel.getByRole('button', { name: /озвучку/ })).toHaveCount(0);
 
@@ -239,6 +319,18 @@ test.describe('Гайд по сайту', () => {
 				await expect(stepPanel).toHaveAttribute('data-guide-step', STEP_IDS[index + 1], {
 					timeout: 20_000
 				});
+
+				if (id.startsWith('menu')) {
+					const expected = id.replace(/^menu/, 'nav-').toLowerCase();
+					const clicks = await page.evaluate(
+						() => (window as unknown as { __guideMenuClicks?: string[] }).__guideMenuClicks ?? []
+					);
+					if (id === 'menuFeedback') {
+						expect(clicks).not.toContain('nav-feedback');
+					} else {
+						expect(clicks, `${id}: пункт должен получить press-клик`).toContain(expected);
+					}
+				}
 			}
 		}
 
@@ -269,7 +361,7 @@ test.describe('Гайд по сайту', () => {
 		await page.keyboard.press('ArrowLeft');
 		await expect(panel(page)).toHaveAttribute('data-guide-step', 'welcome');
 
-		await panel(page).getByRole('button', { name: 'Перейти к шагу 6', exact: true }).click();
+		await panel(page).getByRole('button', { name: 'Перейти к шагу 9', exact: true }).click();
 		await expect(panel(page)).toHaveAttribute('data-guide-step', 'volume', { timeout: 20_000 });
 		await expect(page).toHaveURL(PATH_PATTERNS.volume);
 		await page.keyboard.press('ArrowLeft');

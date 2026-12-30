@@ -1,5 +1,5 @@
 import { strings } from '$lib/shared/constants';
-import type { GuideSettings, GuideStepId } from '$lib/shared/types';
+import { GUIDE_STEP_IDS, type GuideSettings, type GuideStepId } from '$lib/shared/types';
 
 type GuideStaticPath =
 	| '/'
@@ -12,6 +12,10 @@ type GuideStaticPath =
 	| '/subscription'
 	| '/support'
 	| '/broadcasts'
+	| '/community'
+	| '/donors'
+	| '/about'
+	| '/admin'
 	| '/settings';
 
 export type GuideStepRoute =
@@ -27,6 +31,10 @@ export interface GuideStep {
 	target: string | readonly string[] | null;
 	route: GuideStepRoute;
 	audioUrl: string;
+	/** Menu steps show a tap affordance and perform this action when advancing. */
+	press?: 'navigate' | 'toggle' | 'blocked';
+	/** Included only for admin/author sessions during buildGuideSteps. */
+	adminOnly?: true;
 }
 
 export const GUIDE_SEARCH_QUERY = 'Паладин';
@@ -212,6 +220,186 @@ const GUIDE_BASE_STEPS: readonly Omit<GuideStep, 'audioUrl'>[] = [
 		route: staticRoute('/broadcasts')
 	},
 	{
+		id: 'menuHome',
+		title: strings.guide.steps.menuHome.title,
+		description: strings.guide.steps.menuHome.description,
+		target: '[data-guide="nav-home"]',
+		route: stay,
+		press: 'navigate'
+	},
+	{
+		id: 'home',
+		title: strings.guide.steps.home.title,
+		description: strings.guide.steps.home.description,
+		target: '[data-guide="home-showcase"]',
+		route: staticRoute('/')
+	},
+	{
+		id: 'menuCatalog',
+		title: strings.guide.steps.menuCatalog.title,
+		description: strings.guide.steps.menuCatalog.description,
+		target: '[data-guide="nav-catalog"]',
+		route: stay,
+		press: 'navigate'
+	},
+	{
+		id: 'menuBroadcasts',
+		title: strings.guide.steps.menuBroadcasts.title,
+		description: strings.guide.steps.menuBroadcasts.description,
+		target: '[data-guide="nav-broadcasts"]',
+		route: stay,
+		press: 'navigate'
+	},
+	{
+		id: 'menuBookmarks',
+		title: strings.guide.steps.menuBookmarks.title,
+		description: strings.guide.steps.menuBookmarks.description,
+		target: '[data-guide="nav-bookmarks"]',
+		route: stay,
+		press: 'navigate'
+	},
+	{
+		id: 'menuHistory',
+		title: strings.guide.steps.menuHistory.title,
+		description: strings.guide.steps.menuHistory.description,
+		target: '[data-guide="nav-history"]',
+		route: stay,
+		press: 'navigate'
+	},
+	{
+		id: 'menuDownloads',
+		title: strings.guide.steps.menuDownloads.title,
+		description: strings.guide.steps.menuDownloads.description,
+		target: '[data-guide="nav-downloads"]',
+		route: stay,
+		press: 'navigate'
+	},
+	{
+		id: 'menuNotifications',
+		title: strings.guide.steps.menuNotifications.title,
+		description: strings.guide.steps.menuNotifications.description,
+		target: '[data-guide="nav-notifications"]',
+		route: stay,
+		press: 'navigate'
+	},
+	{
+		id: 'menuCommunity',
+		title: strings.guide.steps.menuCommunity.title,
+		description: strings.guide.steps.menuCommunity.description,
+		target: '[data-guide="nav-community"]',
+		route: stay,
+		press: 'navigate'
+	},
+	{
+		id: 'community',
+		title: strings.guide.steps.community.title,
+		description: strings.guide.steps.community.description,
+		target: '[data-guide="community-overview"]',
+		route: staticRoute('/community')
+	},
+	{
+		id: 'menuSupport',
+		title: strings.guide.steps.menuSupport.title,
+		description: strings.guide.steps.menuSupport.description,
+		target: '[data-guide="nav-support"]',
+		route: stay,
+		press: 'navigate'
+	},
+	{
+		id: 'menuDonors',
+		title: strings.guide.steps.menuDonors.title,
+		description: strings.guide.steps.menuDonors.description,
+		target: '[data-guide="nav-donors"]',
+		route: stay,
+		press: 'navigate'
+	},
+	{
+		id: 'donors',
+		title: strings.guide.steps.donors.title,
+		description: strings.guide.steps.donors.description,
+		target: '[data-guide="donors-leaderboard"]',
+		route: staticRoute('/donors')
+	},
+	{
+		id: 'menuAbout',
+		title: strings.guide.steps.menuAbout.title,
+		description: strings.guide.steps.menuAbout.description,
+		target: '[data-guide="nav-about"]',
+		route: stay,
+		press: 'navigate'
+	},
+	{
+		id: 'about',
+		title: strings.guide.steps.about.title,
+		description: strings.guide.steps.about.description,
+		target: '[data-guide="about-intro"]',
+		route: staticRoute('/about')
+	},
+	{
+		id: 'menuSubscription',
+		title: strings.guide.steps.menuSubscription.title,
+		description: strings.guide.steps.menuSubscription.description,
+		target: '[data-guide="nav-subscription"]',
+		route: stay,
+		press: 'navigate'
+	},
+	{
+		id: 'menuAdmin',
+		title: strings.guide.steps.menuAdmin.title,
+		description: strings.guide.steps.menuAdmin.description,
+		target: '[data-guide="nav-admin"]',
+		route: stay,
+		press: 'navigate',
+		adminOnly: true
+	},
+	{
+		id: 'admin',
+		title: strings.guide.steps.admin.title,
+		description: strings.guide.steps.admin.description,
+		target: '[data-guide="admin-overview"]',
+		route: staticRoute('/admin'),
+		adminOnly: true
+	},
+	{
+		id: 'menuProfile',
+		title: strings.guide.steps.menuProfile.title,
+		description: strings.guide.steps.menuProfile.description,
+		target: '[data-guide="nav-profile"]',
+		route: stay,
+		press: 'navigate'
+	},
+	{
+		id: 'menuMore',
+		title: strings.guide.steps.menuMore.title,
+		description: strings.guide.steps.menuMore.description,
+		target: '[data-guide="nav-more"]',
+		route: stay,
+		press: 'toggle'
+	},
+	{
+		id: 'menuSettings',
+		title: strings.guide.steps.menuSettings.title,
+		description: strings.guide.steps.menuSettings.description,
+		target: '[data-guide="nav-settings"]',
+		route: stay,
+		press: 'navigate'
+	},
+	{
+		id: 'settings',
+		title: strings.guide.steps.settings.title,
+		description: strings.guide.steps.settings.description,
+		target: '[data-guide="settings-overview"]',
+		route: staticRoute('/settings')
+	},
+	{
+		id: 'menuFeedback',
+		title: strings.guide.steps.menuFeedback.title,
+		description: strings.guide.steps.menuFeedback.description,
+		target: '[data-guide="nav-feedback"]',
+		route: stay,
+		press: 'blocked'
+	},
+	{
 		id: 'finale',
 		title: strings.guide.steps.finale.title,
 		description: strings.guide.steps.finale.description,
@@ -220,24 +408,36 @@ const GUIDE_BASE_STEPS: readonly Omit<GuideStep, 'audioUrl'>[] = [
 	}
 ] as const;
 
-export const GUIDE_STEPS: readonly GuideStep[] = GUIDE_BASE_STEPS.map((step) => ({
-	...step,
-	audioUrl: ''
-}));
-
 const GUIDE_STEP_DEFINITIONS = new Map<GuideStepId, GuideStep>(
-	GUIDE_STEPS.map((step) => [step.id, step])
+	GUIDE_BASE_STEPS.map((step) => [step.id, { ...step, audioUrl: '' }])
 );
 
+export const GUIDE_STEPS: readonly GuideStep[] = GUIDE_STEP_IDS.map((id) => {
+	const definition = GUIDE_STEP_DEFINITIONS.get(id);
+	if (!definition) throw new Error(`Missing guide step: ${id}`);
+	return definition;
+});
+
 /** Applies admin-configured order, enabled flags, texts and audio to the fixed step definitions. */
-export function buildGuideSteps(settings: GuideSettings | null | undefined): readonly GuideStep[] {
-	if (!settings || !Array.isArray(settings.steps)) return GUIDE_STEPS.map((step) => ({ ...step }));
+export interface BuildGuideStepsOptions {
+	isAdmin?: boolean;
+}
+
+/** Applies admin-configured order, enabled flags, texts and audio to the fixed step definitions. */
+export function buildGuideSteps(
+	settings: GuideSettings | null | undefined,
+	options?: BuildGuideStepsOptions
+): readonly GuideStep[] {
+	const includeAdmin = options?.isAdmin === true;
+	const isVisible = (step: GuideStep) => includeAdmin || !step.adminOnly;
+	if (!settings || !Array.isArray(settings.steps))
+		return GUIDE_STEPS.filter(isVisible).map((step) => ({ ...step }));
 	const result: GuideStep[] = [];
 	const seen = new Set<GuideStepId>();
 	for (const configured of settings.steps) {
 		if (seen.has(configured.id) || configured.enabled === false) continue;
 		const definition = GUIDE_STEP_DEFINITIONS.get(configured.id);
-		if (!definition) continue;
+		if (!definition || !isVisible(definition)) continue;
 		seen.add(configured.id);
 		result.push({
 			...definition,
@@ -248,7 +448,11 @@ export function buildGuideSteps(settings: GuideSettings | null | undefined): rea
 	}
 	// Older/missing configs (e.g. after a new step ships) keep the new step visible.
 	for (const definition of GUIDE_STEPS) {
-		if (!seen.has(definition.id) && !settings.steps.some((s) => s.id === definition.id)) {
+		if (
+			isVisible(definition) &&
+			!seen.has(definition.id) &&
+			!settings.steps.some((s) => s.id === definition.id)
+		) {
 			result.push({ ...definition });
 		}
 	}

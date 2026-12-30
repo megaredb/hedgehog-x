@@ -46,6 +46,7 @@
 {:else}
 	<a
 		href={profileHref}
+		data-guide="nav-profile"
 		onclick={handleClick}
 		title={user ? user.name : `${strings.common.guest} — ${strings.common.signIn}`}
 		class="flex min-w-0 flex-1 items-center rounded-xl text-left transition-colors select-none hover:bg-muted/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring {compact

@@ -11,7 +11,9 @@
 <svelte:head><title>{adminTitle(adminStrings.navOverview)}</title></svelte:head>
 
 <div class="space-y-8">
-	<PageHeader title={adminStrings.overviewHeading} />
+	<div data-guide="admin-overview">
+		<PageHeader title={adminStrings.overviewHeading} />
+	</div>
 
 	<OnlineCard initial={data.online} />
 

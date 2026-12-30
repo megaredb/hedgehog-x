@@ -1,6 +1,20 @@
 <script lang="ts">
 	import type { NavGroup } from './types';
 
+	const NAV_GUIDE_IDS: Record<string, string> = {
+		'/': 'nav-home',
+		'/books': 'nav-catalog',
+		'/broadcasts': 'nav-broadcasts',
+		'/bookmarks': 'nav-bookmarks',
+		'/history': 'nav-history',
+		'/downloads': 'nav-downloads',
+		'/notifications': 'nav-notifications',
+		'/community': 'nav-community',
+		'/support': 'nav-support',
+		'/donors': 'nav-donors',
+		'/about': 'nav-about'
+	};
+
 	let {
 		groups,
 		notificationsHref,
@@ -33,6 +47,7 @@
 			<li>
 				<a
 					href={link.href}
+					data-guide={NAV_GUIDE_IDS[link.href]}
 					onclick={onLinkClick}
 					title={compact ? link.label : undefined}
 					aria-label={isNotifications ? notificationsAriaLabel : link.label}

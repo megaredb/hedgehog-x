@@ -32,7 +32,10 @@
 	</div>
 {/if}
 
-<div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+<div
+	class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center"
+	data-guide="donors-leaderboard"
+>
 	<div class="flex items-center gap-3">
 		<div
 			class="flex h-10 w-10 items-center justify-center rounded-xl bg-warning-500/10 text-warning-500 shadow-sm"

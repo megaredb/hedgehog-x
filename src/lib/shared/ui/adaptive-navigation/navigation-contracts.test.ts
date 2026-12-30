@@ -127,4 +127,22 @@ describe('adaptive navigation FSD contracts', () => {
 	it('hides the drawer scrollbar that overlapped field content', () => {
 		assert.match(drawerBaseSource, /\[scrollbar-width:none\]/);
 	});
+	it('switches desktop broadcast wizard steps without flying the page content', () => {
+		const desktopStart = navigatorSource.indexOf('{#if open && !compact}');
+		const start = navigatorSource.indexOf("{#if desktopVariant === 'wizard'}", desktopStart);
+		const end = navigatorSource.indexOf('{:else}', start);
+		const wizard = navigatorSource.slice(start, end);
+		assert.ok(desktopStart >= 0 && start > desktopStart && end > start);
+		assert.match(wizard, /data-nav-content/);
+		assert.doesNotMatch(wizard, /in:fly|out:flyOutAbsolute/);
+	});
+
+	it('also switches compact wizard steps without sliding the content', () => {
+		const start = navigatorSource.indexOf("{#if desktopVariant === 'wizard'}");
+		const end = navigatorSource.indexOf('{:else}', start);
+		const compactWizard = navigatorSource.slice(start, end);
+		assert.ok(start >= 0 && end > start);
+		assert.match(compactWizard, /<div class="col-start-1 row-start-1 min-w-0" data-nav-content>/);
+		assert.doesNotMatch(compactWizard, /in:fly|out:flyOutAbsolute/);
+	});
 });

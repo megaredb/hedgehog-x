@@ -97,7 +97,7 @@
 			premiumLifetime={Boolean(page.data.subscriptionLifetime)}
 		/>
 
-		<div class="min-w-0 space-y-5">
+		<div class="min-w-0 space-y-5" data-guide="settings-overview">
 			<div class="space-y-1">
 				<h1 class="type-page-title">{activeSectionMeta.label}</h1>
 				<p class="text-sm text-muted-foreground">{activeSectionMeta.description}</p>

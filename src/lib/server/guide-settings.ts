@@ -1,5 +1,6 @@
 import { strings } from '$lib/shared/constants';
 import {
+	GUIDE_SETTINGS_VERSION,
 	GUIDE_STEP_IDS,
 	type GuideSettings,
 	type GuideStepSettings,
@@ -22,7 +23,7 @@ function defaultGuideStep(id: GuideStepId): GuideStepSettings {
 }
 
 export function createDefaultGuideSettings(): GuideSettings {
-	return { steps: GUIDE_STEP_IDS.map(defaultGuideStep) };
+	return { version: GUIDE_SETTINGS_VERSION, steps: GUIDE_STEP_IDS.map(defaultGuideStep) };
 }
 
 function cleanAudioUrl(value: unknown): string {
@@ -68,11 +69,18 @@ export function normalizeGuideSettings(value: unknown): GuideSettings {
 	for (const id of GUIDE_STEP_IDS) {
 		if (!seen.has(id)) steps.push(defaultGuideStep(id));
 	}
-	return { steps };
+	const version = Number(row.version);
+	if (version !== GUIDE_SETTINGS_VERSION) {
+		// The guide became a menu tour: reorder legacy saved steps once while keeping
+		// every admin-provided title, description, audio URL and enabled flag.
+		const order = new Map(GUIDE_STEP_IDS.map((id, index) => [id, index]));
+		steps.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+	}
+	return { version: GUIDE_SETTINGS_VERSION, steps };
 }
 
 function cloneGuideSettings(value: GuideSettings): GuideSettings {
-	return { steps: value.steps.map((step) => ({ ...step })) };
+	return { version: value.version, steps: value.steps.map((step) => ({ ...step })) };
 }
 
 const guideSettingsCache = createSettingsCache<GuideSettings>({

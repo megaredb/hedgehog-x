@@ -46,6 +46,7 @@
 {#if compact}
 	<a
 		{href}
+		data-guide="nav-subscription"
 		onclick={onLinkClick}
 		title={`${strings.nav.myPremium} — ${premiumUntil}`}
 		aria-label={premiumAriaLabel}
@@ -58,6 +59,7 @@
 {:else}
 	<a
 		{href}
+		data-guide="nav-subscription"
 		onclick={onLinkClick}
 		class="group relative mb-1.5 flex h-9 shrink-0 items-center gap-2.5 overflow-hidden rounded-lg px-3 shadow-[0_6px_18px_rgba(16,185,129,0.18)] transition hover:brightness-110 max-sm:min-h-11 {subscriptionLifetime
 			? 'bg-warning-400 text-warning-950 shadow-[0_6px_18px_rgba(245,158,11,0.25)]'

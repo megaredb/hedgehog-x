@@ -27,7 +27,10 @@
 	use:inview={handleInView}
 	class="showcase-section relative flex h-full w-full shrink-0 snap-start snap-always flex-col justify-end overflow-hidden px-6 pr-20 pb-24 md:px-16 md:pr-24 md:pb-28 lg:px-24"
 >
-	<div class="showcase-content relative z-10 max-w-2xl space-y-5 md:space-y-6">
+	<div
+		class="showcase-content relative z-10 max-w-2xl space-y-5 md:space-y-6"
+		data-guide="home-showcase"
+	>
 		{#if index === 0}
 			<h1 class="type-display text-foreground drop-shadow-md">
 				{book.title}

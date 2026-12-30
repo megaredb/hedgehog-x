@@ -314,18 +314,24 @@
 			{#if item}
 				<div class="grid min-w-0 overflow-x-hidden">
 					{#key layer.contentKey}
-						<div
-							class="col-start-1 row-start-1 min-w-0"
-							data-nav-content
-							in:fly={{ x: direction > 0 ? '100%' : '-100%', duration: 220, opacity: 1 }}
-							out:flyOutAbsolute={{
-								x: direction > 0 ? '-100%' : '100%',
-								duration: 200,
-								opacity: 1
-							}}
-						>
-							{@render item.content(api)}
-						</div>
+						{#if desktopVariant === 'wizard'}
+							<div class="col-start-1 row-start-1 min-w-0" data-nav-content>
+								{@render item.content(api)}
+							</div>
+						{:else}
+							<div
+								class="col-start-1 row-start-1 min-w-0"
+								data-nav-content
+								in:fly={{ x: direction > 0 ? '100%' : '-100%', duration: 220, opacity: 1 }}
+								out:flyOutAbsolute={{
+									x: direction > 0 ? '-100%' : '100%',
+									duration: 200,
+									opacity: 1
+								}}
+							>
+								{@render item.content(api)}
+							</div>
+						{/if}
 					{/key}
 				</div>
 			{/if}
@@ -356,20 +362,7 @@
 					<div class="grid min-w-0 overflow-x-hidden">
 						{#if activeDesktopItem}
 							{#key activeDesktopId}
-								<div
-									class="col-start-1 row-start-1 min-w-0"
-									data-nav-content
-									in:fly={{
-										x: desktopDirection > 0 ? '100%' : '-100%',
-										duration: 220,
-										opacity: 1
-									}}
-									out:flyOutAbsolute={{
-										x: desktopDirection > 0 ? '-100%' : '100%',
-										duration: 200,
-										opacity: 1
-									}}
-								>
+								<div class="col-start-1 row-start-1 min-w-0" data-nav-content>
 									{@render activeDesktopItem.content(api)}
 								</div>
 							{/key}

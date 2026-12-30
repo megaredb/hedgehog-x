@@ -55,6 +55,7 @@
 	<!-- Collapse/expand control on the sidebar edge -->
 	<button
 		type="button"
+		data-guide="sidebar-toggle"
 		class="absolute top-6 -right-3 z-30 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 		onclick={onToggle}
 		title={collapsed ? strings.nav.expandMenu : strings.nav.collapseMenu}

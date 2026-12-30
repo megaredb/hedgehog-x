@@ -75,6 +75,7 @@
 				{#snippet child({ props })}
 					<Button
 						{...props}
+						data-guide="mobile-menu-trigger"
 						bind:ref={menuTriggerEl}
 						variant="ghost"
 						size="icon"

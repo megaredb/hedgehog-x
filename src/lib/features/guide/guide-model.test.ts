@@ -13,8 +13,8 @@ import {
 } from './guide-model';
 
 describe('guide step model', () => {
-	it('has 25 ordered steps with unique ids and non-empty copy', () => {
-		assert.equal(GUIDE_STEPS.length, 25);
+	it('has 48 ordered steps with unique ids and non-empty copy', () => {
+		assert.equal(GUIDE_STEPS.length, 48);
 		assert.equal(GUIDE_STEPS[0].id, 'welcome');
 		assert.equal(GUIDE_STEPS.at(-1)?.id, 'finale');
 		assert.equal(new Set(GUIDE_STEPS.map((step) => step.id)).size, GUIDE_STEPS.length);
@@ -35,6 +35,22 @@ describe('guide step model', () => {
 			path: '/settings',
 			query: '?section=storage'
 		});
+		const ids = GUIDE_STEPS.map((step) => step.id);
+		assert.ok(ids.indexOf('menuHome') < ids.indexOf('home'));
+		assert.ok(ids.indexOf('home') < ids.indexOf('menuCatalog'));
+		assert.ok(ids.indexOf('menuCatalog') < ids.indexOf('catalog'));
+		assert.ok(ids.indexOf('menuCommunity') < ids.indexOf('community'));
+		assert.ok(ids.indexOf('community') < ids.indexOf('menuSupport'));
+		assert.ok(ids.indexOf('menuMore') < ids.indexOf('menuSettings'));
+		assert.ok(ids.indexOf('menuSettings') < ids.indexOf('settings'));
+		assert.ok(ids.indexOf('menuFeedback') < ids.indexOf('finale'));
+		assert.equal(byId.get('menuHome')?.press, 'navigate');
+		assert.equal(byId.get('menuMore')?.press, 'toggle');
+		assert.equal(byId.get('menuFeedback')?.press, 'blocked');
+		assert.equal(byId.get('menuAdmin')?.adminOnly, true);
+		for (const step of GUIDE_STEPS.filter((item) => item.press)) {
+			assert.ok(step.target, `${step.id} needs a target for its press action`);
+		}
 		for (const id of ['notificationSettings', 'support', 'walletLink', 'boosty', 'telegramQr']) {
 			assert.ok(byId.has(id as never), `missing guide step ${id}`);
 		}
@@ -61,7 +77,7 @@ describe('guide step model', () => {
 			})).reverse()
 		};
 		const built = buildGuideSteps(settings);
-		assert.equal(built.length, 24);
+		assert.equal(built.length, GUIDE_STEPS.length - 3);
 		assert.equal(
 			built.some((step) => step.id === 'search'),
 			false
@@ -85,6 +101,7 @@ describe('guide step model', () => {
 			}))
 		};
 		assert.equal(buildGuideSteps(allDisabled).length, 0);
+		assert.equal(buildGuideSteps(allDisabled, { isAdmin: true }).length, 0);
 		const catalog = GUIDE_STEPS.find((step) => step.id === 'catalog');
 		assert.ok(catalog);
 		const oldConfig: GuideSettings = {
@@ -99,8 +116,24 @@ describe('guide step model', () => {
 			]
 		};
 		const built = buildGuideSteps(oldConfig);
-		assert.equal(built.length, 25);
+		assert.equal(built.length, GUIDE_STEPS.length - 2);
 		assert.equal(built[0].id, 'catalog');
+	});
+
+	it('filters admin-only menu steps unless the session is an admin', () => {
+		const plain = buildGuideSteps(null);
+		const admin = buildGuideSteps(null, { isAdmin: true });
+		assert.equal(admin.length - plain.length, 2);
+		assert.equal(
+			plain.some((step) => step.adminOnly),
+			false
+		);
+		assert.ok(admin.some((step) => step.id === 'menuAdmin'));
+		assert.ok(admin.some((step) => step.id === 'admin'));
+		assert.equal(
+			plain.some((step) => step.id === 'menuAdmin'),
+			false
+		);
 	});
 
 	it('clamps step indexes', () => {

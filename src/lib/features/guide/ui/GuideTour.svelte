@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { tick, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw, X } from '@lucide/svelte';
+	import { ArrowLeft, ArrowRight, MousePointer2, Pause, Play, RotateCcw, X } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
 	import { resolveMediaUrl } from '$lib/shared/lib/utils';
 	import { Button } from '$lib/shared/ui/button';
@@ -77,6 +77,17 @@
 			height: effectivePanelHeight
 		})
 	);
+
+	const tapCueStyle = $derived.by(() => {
+		if (!targetRect) return '';
+		const centerX = Math.min(
+			viewport.width - 70,
+			Math.max(70, targetRect.left + targetRect.width / 2)
+		);
+		const above = targetRect.top > 70;
+		const y = above ? targetRect.top - 10 : targetRect.bottom + 10;
+		return `left:${centerX}px;top:${y}px;transform:translate(-50%, ${above ? '-100%' : '0'});`;
+	});
 
 	const highlight = $derived.by(() => {
 		if (!targetRect) return null;
@@ -168,7 +179,8 @@
 	$effect(() => {
 		if (!browser) return;
 		const settings = page.data.guideSettings;
-		untrack(() => syncGuideSettings(settings));
+		const isAdmin = page.data.isAdmin === true;
+		untrack(() => syncGuideSettings(settings, isAdmin));
 	});
 	$effect(() => {
 		if (!browser) return;
@@ -367,6 +379,28 @@
 		></div>
 	{:else}
 		<div class="pointer-events-none fixed inset-0 z-[155] bg-black/65" aria-hidden="true"></div>
+	{/if}
+	{#if step.press && targetRect}
+		<div
+			data-guide-press
+			aria-hidden="true"
+			class="pointer-events-none fixed z-[156] flex items-center gap-2"
+			style={tapCueStyle}
+		>
+			<span class="relative flex size-10 shrink-0 items-center justify-center">
+				<span class="absolute inset-0 animate-ping rounded-full bg-primary/40"></span>
+				<span
+					class="relative grid size-10 place-items-center rounded-full border-2 border-white bg-primary text-primary-foreground shadow-xl"
+				>
+					<MousePointer2 class="size-5" />
+				</span>
+			</span>
+			<span
+				class="rounded-full bg-primary px-3 py-1 text-xs font-semibold whitespace-nowrap text-primary-foreground shadow-lg"
+			>
+				{strings.guide.tapHint}
+			</span>
+		</div>
 	{/if}
 
 	<div

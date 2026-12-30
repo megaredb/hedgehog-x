@@ -20,6 +20,7 @@
 <div class="mt-2 shrink-0 border-t border-border/40 pt-2">
 	<a
 		{href}
+		data-guide="nav-admin"
 		onclick={onLinkClick}
 		title={compact ? strings.nav.adminPanel : undefined}
 		aria-label={strings.nav.adminPanel}

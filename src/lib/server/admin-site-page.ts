@@ -73,7 +73,10 @@ export const actions: Actions = {
 		if (!Array.isArray(parsed)) {
 			return fail(400, { error: 'Некорректные данные шагов гайда' });
 		}
-		const normalized = normalizeGuideSettings({ steps: parsed });
+		const normalized = normalizeGuideSettings({
+			version: Number(form.get('guideVersion')),
+			steps: parsed
+		});
 		if (!normalized.steps.some((step) => step.enabled)) {
 			return fail(400, { error: 'Оставьте хотя бы один включённый шаг' });
 		}

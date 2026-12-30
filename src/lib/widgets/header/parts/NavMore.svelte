@@ -56,6 +56,7 @@
 {#if compact}
 	<button
 		type="button"
+		data-guide="nav-more"
 		onclick={() => (open = !open)}
 		aria-expanded={open}
 		title={strings.nav.more}
@@ -69,6 +70,7 @@
 {:else}
 	<button
 		type="button"
+		data-guide="nav-more"
 		class="flex w-full shrink-0 items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-muted/40 hover:text-foreground max-sm:min-h-11"
 		aria-expanded={open}
 		onclick={() => (open = !open)}
@@ -83,6 +85,7 @@
 		<li>
 			<a
 				href={settingsHref}
+				data-guide="nav-settings"
 				onclick={onLinkClick}
 				title={compact ? strings.nav.settings : undefined}
 				aria-label={settingsAriaLabel}
@@ -170,6 +173,7 @@
 			{#if isOnline}
 				<a
 					href={feedbackHref}
+					data-guide="nav-feedback"
 					onclick={onLinkClick}
 					title={compact ? strings.nav.feedback : undefined}
 					aria-label={strings.nav.feedback}
@@ -186,6 +190,7 @@
 				</a>
 			{:else}
 				<span
+					data-guide="nav-feedback"
 					title={strings.nav.feedbackOfflineTitle}
 					aria-label={strings.nav.feedbackOfflineAria}
 					aria-disabled="true"

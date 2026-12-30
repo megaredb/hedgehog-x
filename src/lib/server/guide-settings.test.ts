@@ -1,16 +1,17 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { GUIDE_STEP_IDS } from '$lib/shared/types';
+import { GUIDE_SETTINGS_VERSION, GUIDE_STEP_IDS } from '$lib/shared/types';
 import { createDefaultGuideSettings, normalizeGuideSettings } from './guide-settings';
 
 describe('guide settings normalization', () => {
-	it('fills all 25 steps with defaults and empty narration', () => {
+	it('fills all 48 steps with defaults and empty narration', () => {
 		const settings = normalizeGuideSettings(undefined);
 		assert.deepEqual(
 			settings.steps.map((step) => step.id),
 			[...GUIDE_STEP_IDS]
 		);
-		assert.equal(settings.steps.length, 25);
+		assert.equal(settings.steps.length, GUIDE_STEP_IDS.length);
+		assert.equal(settings.version, GUIDE_SETTINGS_VERSION);
 		assert.equal(
 			settings.steps.every((step) => step.enabled && step.audioUrl === ''),
 			true
@@ -33,7 +34,10 @@ describe('guide settings normalization', () => {
 			description: step.id === 'welcome' ? '  Своё описание  ' : step.description,
 			audioUrl: index === 0 ? ' https://cdn.example.com/guide.mp3 ' : step.audioUrl
 		}));
-		const normalized = normalizeGuideSettings({ steps: custom });
+		const normalized = normalizeGuideSettings({
+			version: GUIDE_SETTINGS_VERSION,
+			steps: custom
+		});
 		assert.deepEqual(
 			normalized.steps.map((step) => step.id),
 			reordered.map((step) => step.id)
@@ -45,7 +49,7 @@ describe('guide settings normalization', () => {
 			'Своё описание'
 		);
 		assert.equal(
-			normalized.steps.find((step) => step.id === 'book')?.audioUrl,
+			normalized.steps.find((step) => step.id === reordered[0].id)?.audioUrl,
 			'https://cdn.example.com/guide.mp3'
 		);
 	});
@@ -60,7 +64,7 @@ describe('guide settings normalization', () => {
 				{ ...base.steps[1], audioUrl: '/api/media/guide/search.mp3' }
 			]
 		});
-		assert.equal(normalized.steps.length, 25);
+		assert.equal(normalized.steps.length, GUIDE_STEP_IDS.length);
 		assert.equal(normalized.steps[0].id, 'welcome');
 		assert.equal(normalized.steps[0].audioUrl, '');
 		assert.equal(normalized.steps[1].id, 'search');
@@ -82,7 +86,27 @@ describe('guide settings normalization', () => {
 		});
 		assert.equal(normalized.steps[0].title.length, 200);
 		assert.equal(normalized.steps[0].description.length, 2000);
-		assert.equal(normalizeGuideSettings(null).steps.length, 25);
-		assert.equal(normalizeGuideSettings({ steps: 'nope' }).steps.length, 25);
+		assert.equal(normalizeGuideSettings(null).steps.length, GUIDE_STEP_IDS.length);
+		assert.equal(normalizeGuideSettings({ steps: 'nope' }).steps.length, GUIDE_STEP_IDS.length);
+	});
+	it('reorders legacy unversioned settings into the new menu-tour order once', () => {
+		const base = createDefaultGuideSettings();
+		const oldOrder = [...base.steps].reverse();
+		const legacy = oldOrder.map((step) => ({
+			...step,
+			title: step.id === 'welcome' ? 'Свой заголовок' : step.title,
+			audioUrl: step.id === 'welcome' ? '/api/media/guide/welcome.mp3' : ''
+		}));
+		const normalized = normalizeGuideSettings({ steps: legacy });
+		assert.equal(normalized.version, GUIDE_SETTINGS_VERSION);
+		assert.deepEqual(
+			normalized.steps.map((step) => step.id),
+			[...GUIDE_STEP_IDS]
+		);
+		assert.equal(normalized.steps.find((step) => step.id === 'welcome')?.title, 'Свой заголовок');
+		assert.equal(
+			normalized.steps.find((step) => step.id === 'welcome')?.audioUrl,
+			'/api/media/guide/welcome.mp3'
+		);
 	});
 });

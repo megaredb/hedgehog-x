@@ -7,7 +7,6 @@ import { strings } from '$lib/shared/constants';
 import type { GuideSettings } from '$lib/shared/types';
 import {
 	GUIDE_SEARCH_QUERY,
-	GUIDE_STEPS,
 	buildGuideSteps,
 	clampGuideStepIndex,
 	pickGuideBookId,
@@ -28,7 +27,7 @@ export interface GuideState {
 export const guideState = $state<GuideState>({
 	open: false,
 	index: 0,
-	steps: [...GUIDE_STEPS],
+	steps: [...buildGuideSteps(null)],
 	busy: false,
 	error: null,
 	bookId: null,
@@ -40,8 +39,11 @@ let startedPlaybackForGuide = false;
 let completionRequest: Promise<void> | null = null;
 
 /** Applies the admin-configured guide order, enabled steps, texts and narration URLs. */
-export function syncGuideSettings(settings: GuideSettings | null | undefined): void {
-	const next = buildGuideSteps(settings);
+export function syncGuideSettings(
+	settings: GuideSettings | null | undefined,
+	isAdmin = false
+): void {
+	const next = buildGuideSteps(settings, { isAdmin });
 	guideState.steps = [...next];
 	if (guideState.steps.length === 0) {
 		guideState.index = 0;
@@ -91,6 +93,91 @@ function queryVisible(selector: string): HTMLElement | null {
 		if (rect.width > 0 && rect.height > 0) return element;
 	}
 	return null;
+}
+
+function queryVisibleTarget(selector: GuideStep['target']): HTMLElement | null {
+	if (!selector) return null;
+	const selectors = typeof selector === 'string' ? [selector] : selector;
+	for (const item of selectors) {
+		const target = queryVisible(item);
+		if (target) return target;
+	}
+	return null;
+}
+
+function prefersReducedMotion(): boolean {
+	return (
+		document.documentElement.dataset.reduceMotion === 'true' ||
+		window.matchMedia('(prefers-reduced-motion: reduce)').matches
+	);
+}
+
+function closeGuideMenu(): void {
+	const sheetClose = document.querySelector<HTMLElement>('[data-slot="sheet-close"]');
+	if (sheetClose && sheetClose.getBoundingClientRect().width > 0) sheetClose.click();
+	const more = queryVisible('[data-guide="nav-more"]');
+	if (more?.getAttribute('aria-expanded') === 'true') more.click();
+}
+
+/** Opens the relevant menu (and the nested «Другое» list) before a menu target is highlighted. */
+async function ensureGuideMenuTarget(step: GuideStep): Promise<void> {
+	if (!step.press || !step.target) return;
+	// A menu that was just closed (for example after «Пройти гайд») can still be
+	// mid-transition; give it a beat before trusting a temporarily visible link.
+	await sleep(120);
+	if (queryVisibleTarget(step.target)) return;
+	window.scrollTo(0, 0);
+	await tick();
+	const mobileTrigger = queryVisible('[data-guide="mobile-menu-trigger"]');
+	if (mobileTrigger) {
+		mobileTrigger.click();
+		await waitForPicker(() => queryVisibleTarget(step.target), 1600);
+	}
+	if (!queryVisibleTarget(step.target)) {
+		const sidebarToggle = queryVisible('[data-guide="sidebar-toggle"]');
+		if (sidebarToggle?.getAttribute('aria-expanded') === 'false') {
+			sidebarToggle.click();
+			await waitForPicker(() => queryVisibleTarget(step.target), 1000);
+		}
+	}
+	if (!queryVisibleTarget(step.target)) {
+		const more = queryVisible('[data-guide="nav-more"]');
+		if (more && more.getAttribute('aria-expanded') !== 'true') {
+			more.click();
+			await waitForPicker(() => queryVisibleTarget(step.target), 1200);
+		}
+	}
+	if (!queryVisibleTarget(step.target)) throw new Error('guide-menu-target-not-found');
+}
+
+/** Plays the press feedback on the highlighted menu item, then performs its action. */
+async function pressGuideTarget(step: GuideStep): Promise<void> {
+	const target = queryVisibleTarget(step.target);
+	if (!target) return;
+	if (!prefersReducedMotion()) {
+		try {
+			const animation = target.animate(
+				[
+					{ transform: 'scale(1)' },
+					{ transform: 'scale(0.965)', offset: 0.35 },
+					{ transform: 'scale(1)' }
+				],
+				{ duration: 180, easing: 'ease-out' }
+			);
+			await animation.finished.catch(() => {});
+		} catch {
+			// WAAPI is optional — navigation still proceeds.
+		}
+	}
+	if (step.press === 'blocked') return;
+	target.click();
+	if (step.press === 'navigate' && target instanceof HTMLAnchorElement) {
+		const href = target.getAttribute('href');
+		if (href) {
+			const destination = new URL(href, window.location.href).pathname;
+			await waitForPicker(() => (window.location.pathname === destination ? true : null), 2500);
+		}
+	}
 }
 
 function sleep(ms: number): Promise<void> {
@@ -162,6 +249,7 @@ async function leaveGuideStep(step: GuideStep): Promise<void> {
 
 async function enterGuideStep(step: GuideStep): Promise<void> {
 	await tick();
+	if (step.press) await ensureGuideMenuTarget(step);
 	if (step.id === 'searchResults') {
 		if (!document.querySelector('#global-search-input')) {
 			document.querySelector<HTMLElement>('[data-guide="global-search"]')?.click();
@@ -263,6 +351,7 @@ export function closeGuide(): void {
 	navigationToken += 1;
 	dismissSearchDialog();
 	dismissSupportSheet();
+	closeGuideMenu();
 	stopGuidePlayback();
 	guideState.open = false;
 	guideState.busy = false;
@@ -287,6 +376,11 @@ export async function goToGuideStep(index: number): Promise<void> {
 	guideState.error = null;
 	try {
 		await leaveGuideStep(current);
+		if (current.press) await pressGuideTarget(current);
+		if (current.press === 'blocked') {
+			closeGuideMenu();
+			await tick();
+		}
 		await navigateForStep(next);
 		await enterGuideStep(next);
 		if (token !== navigationToken) return;

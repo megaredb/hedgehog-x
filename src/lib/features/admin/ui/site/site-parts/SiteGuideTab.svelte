@@ -5,6 +5,7 @@
 	import { adminStrings } from '$lib/shared/constants';
 	import { dirtyForm, notifyAutosave } from '$lib/shared/lib/actions/autosave';
 	import { preserveScroll, resolveMediaUrl } from '$lib/shared/lib/utils';
+	import { GUIDE_SETTINGS_VERSION } from '$lib/shared/types';
 	import type { GuideSettings, GuideStepSettings, MediaLibraryFile } from '$lib/shared/types';
 	import AdminFormSaveBar from '$lib/features/admin/ui/AdminFormSaveBar.svelte';
 	import R2FilePicker from '$lib/features/admin/ui/content/R2FilePicker.svelte';
@@ -207,6 +208,7 @@
 		}}
 		class="space-y-4"
 	>
+		<input type="hidden" name="guideVersion" value={GUIDE_SETTINGS_VERSION} />
 		<input type="hidden" name="steps" value={JSON.stringify(steps)} />
 		<ol class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" role="list" aria-label="Шаги гайда">
 			{#each steps as step, index (step.id)}
