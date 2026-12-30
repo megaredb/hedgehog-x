@@ -3,21 +3,29 @@
 	import { resolve } from '$app/paths';
 	import { Fingerprint, Plus, Trash2 } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
+	import { Card } from '$lib/shared/ui/card';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
 	import { authClient, useSession } from '$lib/features/client';
 	import { strings } from '$lib/shared/constants';
+	import {
+		confirmPasskeyOnDevice,
+		readPasskeyDeviceCredential,
+		rememberPasskeyDeviceCredential
+	} from '$lib/shared/lib/passkey-device';
 
 	interface PasskeyRecord {
 		id: string;
+		credentialID?: string | null;
 		name?: string | null;
 		createdAt?: string | number | Date | null;
 	}
 
 	interface Props {
 		online: boolean;
+		userId: string | null;
 	}
 
-	let { online }: Props = $props();
+	let { online, userId }: Props = $props();
 
 	const session = useSession();
 
@@ -27,12 +35,15 @@
 	let deleting = $state(false);
 	let supported = $state(true);
 	let errorMessage = $state<string | null>(null);
+	let deviceCredentialId = $state<string | null>(null);
+	const deviceHasPasskey = $derived(Boolean(deviceCredentialId));
 	let needsFreshLogin = $state(false);
 	let reauthenticating = $state(false);
 	let deleteTarget = $state<PasskeyRecord | null>(null);
 	let deleteOpen = $state(false);
 
 	onMount(() => {
+		deviceCredentialId = readPasskeyDeviceCredential(userId);
 		supported =
 			typeof window !== 'undefined' &&
 			typeof window.PublicKeyCredential !== 'undefined' &&
@@ -53,6 +64,12 @@
 				passkeys = [];
 			} else {
 				passkeys = (result.data ?? []) as unknown as PasskeyRecord[];
+				const knownCredentialId = confirmPasskeyOnDevice(userId, passkeys);
+				deviceCredentialId = knownCredentialId
+					? readPasskeyDeviceCredential(userId)
+					: passkeys.length === 1
+						? (passkeys[0].credentialID ?? null)
+						: null;
 			}
 		} catch {
 			errorMessage = strings.profile.passkeyAddFailed;
@@ -98,6 +115,11 @@
 						? strings.profile.passkeyAddCancelled
 						: strings.profile.passkeyAddFailed;
 				return;
+			}
+			const added = result.data as { credentialID?: unknown } | null | undefined;
+			if (typeof added?.credentialID === 'string' && added.credentialID) {
+				rememberPasskeyDeviceCredential(userId, added.credentialID);
+				deviceCredentialId = added.credentialID;
 			}
 			await loadPasskeys();
 		} catch {
@@ -145,32 +167,52 @@
 	}
 </script>
 
-<div data-slot="profile-passkeys" class="mt-6 border-t border-border/60 pt-5">
-	<div class="flex flex-wrap items-start justify-between gap-3">
-		<div class="min-w-0">
-			<h3 class="flex items-center gap-2 text-base font-semibold">
-				<Fingerprint class="h-4 w-4 text-primary" />
-				{strings.profile.passkeysHeading}
-			</h3>
-			<p class="mt-1 max-w-lg text-xs text-muted-foreground">
-				{strings.profile.passkeysSubtitle}
-			</p>
+<Card data-slot="profile-passkeys" class="p-4">
+	<div class="flex flex-wrap items-start justify-between gap-4">
+		<div class="flex min-w-0 items-start gap-3">
+			<div
+				class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-muted/60 text-muted-foreground"
+			>
+				<Fingerprint class="size-5" />
+			</div>
+			<div class="min-w-0">
+				<h3 class="font-medium">{strings.profile.passkeysHeading}</h3>
+				<p class="text-xs text-muted-foreground">{strings.profile.passkeysSubtitle}</p>
+			</div>
 		</div>
 		{#if supported}
-			<Button
-				type="button"
-				size="sm"
-				variant="outline"
-				class="gap-1.5"
-				loading={adding}
-				disabled={!online || adding}
-				onclick={() => void addPasskey()}
-			>
-				<Plus class="h-3.5 w-3.5" />
-				{adding ? strings.profile.passkeyAdding : strings.profile.passkeyAddBtn}
-			</Button>
+			{#if deviceHasPasskey}
+				<Button
+					type="button"
+					variant="outline"
+					loading={deleting}
+					disabled={!online || loading || deleting}
+					onclick={() => {
+						const target = passkeys.find((passkey) => passkey.credentialID === deviceCredentialId);
+						if (target) askDelete(target);
+					}}
+				>
+					<Trash2 class="h-4 w-4" />
+					{strings.profile.passkeyDelete}
+				</Button>
+			{:else}
+				<Button
+					type="button"
+					variant="outline"
+					loading={adding}
+					disabled={!online || adding}
+					onclick={() => void addPasskey()}
+				>
+					<Plus class="h-4 w-4" />
+					{adding ? strings.profile.passkeyAdding : strings.profile.passkeyAddBtn}
+				</Button>
+			{/if}
 		{/if}
 	</div>
+
+	{#if deviceHasPasskey}
+		<p class="mt-2 text-xs text-muted-foreground">{strings.profile.passkeyOnThisDevice}</p>
+	{/if}
 
 	{#if errorMessage}
 		<p class="mt-3 text-sm text-destructive" role="alert">{errorMessage}</p>
@@ -213,24 +255,11 @@
 							<span class="block text-[11px] text-muted-foreground">{added}</span>
 						{/if}
 					</span>
-					<Button
-						type="button"
-						size="icon"
-						variant="ghost"
-						class="h-8 w-8 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-						aria-label={strings.profile.passkeyDelete}
-						title={strings.profile.passkeyDelete}
-						disabled={!online || deleting}
-						onclick={() => askDelete(passkey)}
-					>
-						<Trash2 class="h-4 w-4" />
-					</Button>
 				</li>
 			{/each}
 		</ul>
 	{/if}
-</div>
-
+</Card>
 <ConfirmModal
 	bind:open={deleteOpen}
 	title={strings.profile.passkeyDeleteTitle}

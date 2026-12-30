@@ -18,6 +18,8 @@
 	}
 
 	let { user, accounts, error, isLoading, pending, online, onLink, onUnlink }: Props = $props();
+
+	const passkeyUserId = $derived(typeof user?.id === 'string' ? user.id : null);
 </script>
 
 <section class="mt-8">
@@ -32,14 +34,14 @@
 
 	{#if isLoading}
 		<p class="mt-4 text-sm text-muted-foreground">{strings.profile.loadingProviders}</p>
-	{:else}
-		<div class="mt-4 space-y-3">
+	{/if}
+	<div class="mt-4 space-y-3">
+		{#if !isLoading}
 			{#each AUTH_PROVIDERS as provider (provider.id)}
 				{@const link = getProviderLinkInfo(accounts, provider.id)}
 				<ProfileProviderRow {provider} {user} {link} {online} {pending} {onLink} {onUnlink} />
 			{/each}
-		</div>
-	{/if}
-
-	<ProfilePasskeySection {online} />
+		{/if}
+		<ProfilePasskeySection {online} userId={passkeyUserId} />
+	</div>
 </section>
