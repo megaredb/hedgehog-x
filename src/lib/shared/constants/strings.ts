@@ -563,6 +563,7 @@ export const strings = {
 		passkeyAddCancelled: 'Добавление passkey отменено',
 		passkeyFreshSessionRequired:
 			'Сессия давно открыта. Выйдите из аккаунта и войдите снова, чтобы добавить passkey.',
+		passkeyReauthBtn: 'Выйти и войти снова',
 		passkeyDeleteFailed: 'Не удалось удалить passkey',
 		passkeyLoading: 'Загрузка passkeys…',
 		passkeyUnsupported: 'Этот браузер не поддерживает passkeys',

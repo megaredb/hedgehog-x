@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { Fingerprint, Plus, Trash2 } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
-	import { authClient } from '$lib/features/client';
+	import { authClient, useSession } from '$lib/features/client';
 	import { strings } from '$lib/shared/constants';
 
 	interface PasskeyRecord {
@@ -18,12 +19,16 @@
 
 	let { online }: Props = $props();
 
+	const session = useSession();
+
 	let passkeys = $state<PasskeyRecord[]>([]);
 	let loading = $state(true);
 	let adding = $state(false);
 	let deleting = $state(false);
 	let supported = $state(true);
 	let errorMessage = $state<string | null>(null);
+	let needsFreshLogin = $state(false);
+	let reauthenticating = $state(false);
 	let deleteTarget = $state<PasskeyRecord | null>(null);
 	let deleteOpen = $state(false);
 
@@ -73,6 +78,7 @@
 		if (adding || !online) return;
 		adding = true;
 		errorMessage = null;
+		needsFreshLogin = false;
 		try {
 			const result = await authClient.passkey.addPasskey({
 				name: strings.profile.passkeyDefaultName
@@ -82,6 +88,11 @@
 					typeof result.error === 'object' && result.error && 'code' in result.error
 						? String(result.error.code)
 						: '';
+				if (code === 'SESSION_NOT_FRESH') {
+					needsFreshLogin = true;
+					errorMessage = strings.profile.passkeyFreshSessionRequired;
+					return;
+				}
 				errorMessage =
 					code === 'ERROR_CEREMONY_ABORTED' || code === 'REGISTRATION_CANCELLED'
 						? strings.profile.passkeyAddCancelled
@@ -94,6 +105,13 @@
 		} finally {
 			adding = false;
 		}
+	}
+
+	async function reauthenticate() {
+		if (reauthenticating) return;
+		reauthenticating = true;
+		await session.signOut();
+		window.location.assign(resolve('/auth') + '?from=' + encodeURIComponent('/profile'));
 	}
 
 	function askDelete(passkey: PasskeyRecord) {
@@ -156,6 +174,19 @@
 
 	{#if errorMessage}
 		<p class="mt-3 text-sm text-destructive" role="alert">{errorMessage}</p>
+	{/if}
+	{#if needsFreshLogin}
+		<div class="mt-3">
+			<Button
+				type="button"
+				size="sm"
+				variant="outline"
+				loading={reauthenticating}
+				onclick={() => void reauthenticate()}
+			>
+				{strings.profile.passkeyReauthBtn}
+			</Button>
+		</div>
 	{/if}
 
 	{#if !supported}
