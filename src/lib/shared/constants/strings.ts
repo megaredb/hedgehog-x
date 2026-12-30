@@ -553,7 +553,6 @@ export const strings = {
 		passkeysSubtitle: 'Вход по биометрии, PIN или ключу безопасности.',
 		passkeyAddBtn: 'Добавить',
 		passkeyAdding: 'Создаём…',
-		passkeyEmpty: 'Пока нет passkey',
 		passkeyDefaultName: 'Passkey',
 		passkeyDeleteTitle: 'Удалить passkey?',
 		passkeyDeleteDesc: 'После удаления войти с этим passkey на этом устройстве будет нельзя.',
