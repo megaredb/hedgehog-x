@@ -16,8 +16,6 @@
 	interface PasskeyRecord {
 		id: string;
 		credentialID?: string | null;
-		name?: string | null;
-		createdAt?: string | number | Date | null;
 	}
 
 	interface Props {
@@ -76,19 +74,6 @@
 		} finally {
 			loading = false;
 		}
-	}
-
-	function passkeyName(passkey: PasskeyRecord): string {
-		return passkey.name?.trim() || strings.profile.passkeyDefaultName;
-	}
-
-	function passkeyAddedAt(passkey: PasskeyRecord): string | null {
-		if (!passkey.createdAt) return null;
-		const date = new Date(passkey.createdAt);
-		if (Number.isNaN(date.getTime())) return null;
-		return strings.profile.passkeyAddedAt(
-			date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
-		);
 	}
 
 	async function addPasskey() {
@@ -173,7 +158,7 @@
 			<div
 				class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-muted/60 text-muted-foreground"
 			>
-				<Fingerprint class="size-5" />
+				<Fingerprint class="size-5 {deviceHasPasskey ? 'text-success-500' : ''}" />
 			</div>
 			<div class="min-w-0">
 				<h3 class="font-medium">{strings.profile.passkeysHeading}</h3>
@@ -193,7 +178,7 @@
 					}}
 				>
 					<Trash2 class="h-4 w-4" />
-					{strings.profile.passkeyDelete}
+					{strings.common.delete}
 				</Button>
 			{:else}
 				<Button
@@ -209,10 +194,6 @@
 			{/if}
 		{/if}
 	</div>
-
-	{#if deviceHasPasskey}
-		<p class="mt-2 text-xs text-muted-foreground">{strings.profile.passkeyOnThisDevice}</p>
-	{/if}
 
 	{#if errorMessage}
 		<p class="mt-3 text-sm text-destructive" role="alert">{errorMessage}</p>
@@ -237,27 +218,6 @@
 		<p class="mt-3 text-sm text-muted-foreground">{strings.profile.passkeyLoading}</p>
 	{:else if passkeys.length === 0}
 		<p class="mt-3 text-sm text-muted-foreground">{strings.profile.passkeyEmpty}</p>
-	{:else}
-		<ul class="mt-3 space-y-2">
-			{#each passkeys as passkey (passkey.id)}
-				{@const added = passkeyAddedAt(passkey)}
-				<li
-					class="flex items-center gap-3 rounded-xl border border-border/60 bg-muted/20 px-3 py-2.5"
-				>
-					<span
-						class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
-					>
-						<Fingerprint class="h-4 w-4" />
-					</span>
-					<span class="min-w-0 flex-1">
-						<span class="block truncate text-sm font-medium">{passkeyName(passkey)}</span>
-						{#if added}
-							<span class="block text-[11px] text-muted-foreground">{added}</span>
-						{/if}
-					</span>
-				</li>
-			{/each}
-		</ul>
 	{/if}
 </Card>
 <ConfirmModal
