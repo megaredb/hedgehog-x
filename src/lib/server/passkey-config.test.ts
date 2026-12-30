@@ -37,4 +37,14 @@ describe('passkey config', () => {
 		assert.equal(config.origins.includes('https://*.a.2na.am'), false);
 		assert.ok(config.origins.includes('https://extra.example'));
 	});
+	it('uses the parent cookie domain for sibling dev/ru-dev hosts', () => {
+		const config = buildPasskeyConfig({
+			allowedHosts: ['dev.hedgehog-inc.one', 'ru-dev.hedgehog-inc.one'],
+			fallbackUrl: 'https://dev.hedgehog-inc.one',
+			cookieDomain: '.hedgehog-inc.one'
+		});
+		assert.equal(config.rpID, 'hedgehog-inc.one');
+		assert.ok(config.origins.includes('https://dev.hedgehog-inc.one'));
+		assert.ok(config.origins.includes('https://ru-dev.hedgehog-inc.one'));
+	});
 });

@@ -38,7 +38,7 @@ export function buildPasskeyConfig(input: PasskeyConfigInput): PasskeyConfig {
 	} catch {
 		fallback = null;
 	}
-	const cookieRpId = input.cookieDomain?.trim().replace(/^.+/, '').toLowerCase() || null;
+	const cookieRpId = input.cookieDomain?.trim().replace(/^\.+/, '').toLowerCase() || null;
 	const explicit = input.explicitRpId?.trim().toLowerCase() || null;
 	const firstAllowed = allowed.map(bareHost).find((host): host is string => Boolean(host));
 	const rpID = explicit || cookieRpId || firstAllowed || fallback?.hostname || 'localhost';

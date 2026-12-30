@@ -1,5 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import {
+		startRegistration,
+		type PublicKeyCredentialCreationOptionsJSON
+	} from '@simplewebauthn/browser';
 	import { resolve } from '$app/paths';
 	import { Fingerprint, Plus, Trash2 } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
@@ -12,6 +16,10 @@
 		readPasskeyDeviceCredential,
 		rememberPasskeyDeviceCredential
 	} from '$lib/shared/lib/passkey-device';
+	import {
+		getPasskeyErrorDetails,
+		reportPasskeyFailure
+	} from '$lib/shared/lib/passkey-diagnostics';
 
 	interface PasskeyRecord {
 		id: string;
@@ -39,6 +47,10 @@
 	let reauthenticating = $state(false);
 	let deleteTarget = $state<PasskeyRecord | null>(null);
 	let deleteOpen = $state(false);
+	let registerOptions = $state<PublicKeyCredentialCreationOptionsJSON | null>(null);
+	let registerOptionsAt = 0;
+	let registerOptionsPromise: Promise<boolean> | null = null;
+	let registerOptionsFailure = $state<'SESSION_NOT_FRESH' | 'failed' | null>(null);
 
 	onMount(() => {
 		deviceCredentialId = readPasskeyDeviceCredential(userId);
@@ -63,52 +75,166 @@
 			} else {
 				passkeys = (result.data ?? []) as unknown as PasskeyRecord[];
 				const knownCredentialId = confirmPasskeyOnDevice(userId, passkeys);
-				deviceCredentialId = knownCredentialId
-					? readPasskeyDeviceCredential(userId)
-					: passkeys.length === 1
-						? (passkeys[0].credentialID ?? null)
-						: null;
+				deviceCredentialId = knownCredentialId ? readPasskeyDeviceCredential(userId) : null;
 			}
 		} catch {
 			errorMessage = strings.profile.passkeyAddFailed;
 		} finally {
 			loading = false;
 		}
+		if (!deviceHasPasskey && supported) void prefetchRegisterOptions();
+	}
+
+	async function prefetchRegisterOptions(): Promise<boolean> {
+		if (registerOptionsPromise) return registerOptionsPromise;
+		registerOptionsPromise = (async () => {
+			try {
+				const response = await fetch(
+					'/api/auth/passkey/generate-register-options?name=' +
+						encodeURIComponent(strings.profile.passkeyDefaultName),
+					{
+						credentials: 'include',
+						headers: { accept: 'application/json' },
+						cache: 'no-store'
+					}
+				);
+				const payload = (await response.json().catch(() => null)) as {
+					challenge?: unknown;
+					code?: unknown;
+				} | null;
+				if (!response.ok || typeof payload?.challenge !== 'string') {
+					registerOptions = null;
+					registerOptionsFailure =
+						String(payload?.code ?? '') === 'SESSION_NOT_FRESH' ? 'SESSION_NOT_FRESH' : 'failed';
+					if (registerOptionsFailure === 'failed') {
+						reportPasskeyFailure('add', 'options', {
+							name: 'OptionsHttpError',
+							code: String(payload?.code ?? response.status),
+							message: 'generate-register-options failed'
+						});
+					}
+					return false;
+				}
+				registerOptions = payload as PublicKeyCredentialCreationOptionsJSON;
+				registerOptionsAt = Date.now();
+				registerOptionsFailure = null;
+				return true;
+			} catch {
+				registerOptions = null;
+				registerOptionsFailure = 'failed';
+				return false;
+			} finally {
+				registerOptionsPromise = null;
+			}
+		})();
+		return registerOptionsPromise;
+	}
+
+	function passkeyAddErrorMessage(error: unknown): string {
+		const info = getPasskeyErrorDetails(error);
+		if (
+			info.code === 'ERROR_CEREMONY_ABORTED' ||
+			info.name === 'NotAllowedError' ||
+			info.code === 'ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY'
+		) {
+			return strings.profile.passkeyAddCancelled;
+		}
+		return strings.profile.passkeyAddFailed;
 	}
 
 	async function addPasskey() {
 		if (adding || !online) return;
-		adding = true;
 		errorMessage = null;
 		needsFreshLogin = false;
-		try {
-			const result = await authClient.passkey.addPasskey({
-				name: strings.profile.passkeyDefaultName
-			});
-			if (result.error) {
-				const code =
-					typeof result.error === 'object' && result.error && 'code' in result.error
-						? String(result.error.code)
-						: '';
-				if (code === 'SESSION_NOT_FRESH') {
-					needsFreshLogin = true;
-					errorMessage = strings.profile.passkeyFreshSessionRequired;
-					return;
-				}
-				errorMessage =
-					code === 'ERROR_CEREMONY_ABORTED' || code === 'REGISTRATION_CANCELLED'
-						? strings.profile.passkeyAddCancelled
-						: strings.profile.passkeyAddFailed;
+		const options = registerOptions;
+		const optionsAreFresh = Boolean(options) && Date.now() - registerOptionsAt < 50_000;
+		if (!options || !optionsAreFresh) {
+			if (registerOptionsFailure === 'SESSION_NOT_FRESH') {
+				needsFreshLogin = true;
+				errorMessage = strings.profile.passkeyFreshSessionRequired;
 				return;
 			}
-			const added = result.data as { credentialID?: unknown } | null | undefined;
-			if (typeof added?.credentialID === 'string' && added.credentialID) {
-				rememberPasskeyDeviceCredential(userId, added.credentialID);
-				deviceCredentialId = added.credentialID;
+			adding = true;
+			const fetched = await prefetchRegisterOptions();
+			adding = false;
+			if (!fetched) {
+				if (String(registerOptionsFailure) === 'SESSION_NOT_FRESH') {
+					needsFreshLogin = true;
+					errorMessage = strings.profile.passkeyFreshSessionRequired;
+				} else {
+					errorMessage = strings.profile.passkeyAddFailed;
+				}
+			} else {
+				errorMessage = strings.profile.passkeyAddRetry;
 			}
+			return;
+		}
+		adding = true;
+		registerOptions = null;
+		let userActivationAtCall: boolean | null = null;
+		try {
+			userActivationAtCall =
+				typeof navigator !== 'undefined' ? (navigator.userActivation?.isActive ?? null) : null;
+			const attestation = await startRegistration({
+				optionsJSON: options,
+				useAutoRegister: false
+			});
+			const verifyResponse = await fetch('/api/auth/passkey/verify-registration', {
+				method: 'POST',
+				credentials: 'include',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					response: {
+						id: attestation.id,
+						rawId: attestation.rawId,
+						response: attestation.response,
+						type: attestation.type,
+						authenticatorAttachment: attestation.authenticatorAttachment
+					},
+					name: strings.profile.passkeyDefaultName
+				})
+			});
+			const payload = (await verifyResponse.json().catch(() => null)) as {
+				error?: unknown;
+				code?: string;
+				message?: string;
+				credentialID?: unknown;
+			} | null;
+			if (!verifyResponse.ok || !payload || payload.error) {
+				reportPasskeyFailure(
+					'add',
+					'verify',
+					{
+						name: 'VerifyPasskeyError',
+						code: payload?.code ?? String(verifyResponse.status),
+						message: payload?.message ?? 'verify-registration failed'
+					},
+					`userActivationAtCall=${String(userActivationAtCall)}`
+				);
+				if (payload?.code === 'SESSION_NOT_FRESH') {
+					needsFreshLogin = true;
+					errorMessage = strings.profile.passkeyFreshSessionRequired;
+				} else {
+					errorMessage = strings.profile.passkeyAddFailed;
+				}
+				void prefetchRegisterOptions();
+				return;
+			}
+			if (typeof payload.credentialID === 'string' && payload.credentialID) {
+				rememberPasskeyDeviceCredential(userId, payload.credentialID);
+				deviceCredentialId = payload.credentialID;
+			}
+			registerOptionsFailure = null;
 			await loadPasskeys();
-		} catch {
-			errorMessage = strings.profile.passkeyAddFailed;
+		} catch (error) {
+			reportPasskeyFailure(
+				'add',
+				'webauthn',
+				error,
+				`userActivationAtCall=${String(userActivationAtCall)}`
+			);
+			errorMessage = passkeyAddErrorMessage(error);
+			void prefetchRegisterOptions();
 		} finally {
 			adding = false;
 		}

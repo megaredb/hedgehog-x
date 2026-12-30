@@ -558,6 +558,7 @@ export const strings = {
 		passkeyDeleteDesc: 'После удаления войти с этим passkey на этом устройстве будет нельзя.',
 		passkeyAddFailed: 'Не удалось добавить passkey',
 		passkeyAddCancelled: 'Добавление passkey отменено',
+		passkeyAddRetry: 'Добавление ещё не готово. Нажмите «Добавить» ещё раз.',
 		passkeyFreshSessionRequired:
 			'Сессия давно открыта. Выйдите из аккаунта и войдите снова, чтобы добавить passkey.',
 		passkeyReauthBtn: 'Выйти и войти снова',

@@ -9,6 +9,7 @@
 	import { authClient } from '$lib/features/client';
 	import { strings } from '$lib/shared/constants';
 	import { rememberPasskeyDeviceCredential } from '$lib/shared/lib/passkey-device';
+	import { reportPasskeyFailure } from '$lib/shared/lib/passkey-diagnostics';
 	import type { AuthProvider } from '$lib/features/auth/providers';
 	import AuthProviderList from './AuthProviderList.svelte';
 	import AuthLegalNotice from './AuthLegalNotice.svelte';
@@ -45,7 +46,14 @@
 					headers: { accept: 'application/json' },
 					cache: 'no-store'
 				});
-				if (!response.ok) return false;
+				if (!response.ok) {
+					reportPasskeyFailure('sign-in', 'options', {
+						name: 'OptionsHttpError',
+						code: String(response.status),
+						message: 'generate-authenticate-options failed'
+					});
+					return false;
+				}
 				const data = (await response.json()) as PublicKeyCredentialRequestOptionsJSON;
 				if (!data || typeof data.challenge !== 'string') return false;
 				passkeyOptions = data;
@@ -96,7 +104,10 @@
 		}
 		isSubmitting = 'passkey';
 		passkeyOptions = null;
+		let userActivationAtCall: boolean | null = null;
 		try {
+			userActivationAtCall =
+				typeof navigator !== 'undefined' ? (navigator.userActivation?.isActive ?? null) : null;
 			const assertion = await startAuthentication({
 				optionsJSON: options,
 				useBrowserAutofill: false
@@ -118,9 +129,20 @@
 			const payload = (await verifyResponse.json().catch(() => null)) as {
 				error?: unknown;
 				code?: string;
+				message?: string;
 				user?: { id?: string } | null;
 			} | null;
 			if (!verifyResponse.ok || !payload || payload.error) {
+				reportPasskeyFailure(
+					'sign-in',
+					'verify',
+					{
+						name: 'VerifyPasskeyError',
+						code: payload?.code ?? String(verifyResponse.status),
+						message: payload?.message ?? 'verify-authentication failed'
+					},
+					`userActivationAtCall=${String(userActivationAtCall)}`
+				);
 				showError(strings.auth.passkeySignInFailed);
 				isSubmitting = null;
 				void fetchPasskeyOptions();
@@ -131,6 +153,12 @@
 			}
 			window.location.assign(new URL(returnTo || '/', window.location.origin).href);
 		} catch (error) {
+			reportPasskeyFailure(
+				'sign-in',
+				'webauthn',
+				error,
+				`userActivationAtCall=${String(userActivationAtCall)}`
+			);
 			showError(passkeyErrorMessage(error));
 			isSubmitting = null;
 			void fetchPasskeyOptions();
