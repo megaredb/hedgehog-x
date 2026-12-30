@@ -21,10 +21,16 @@
 	interface Props {
 		donors: readonly PublicDonorEntry[];
 		premiumUserIds?: ReadonlySet<string>;
+		premiumLifetimeUserIds?: ReadonlySet<string>;
 		kind: LeaderboardKind;
 	}
 
-	let { donors, premiumUserIds = new Set(), kind }: Props = $props();
+	let {
+		donors,
+		premiumUserIds = new Set(),
+		premiumLifetimeUserIds = new Set(),
+		kind
+	}: Props = $props();
 </script>
 
 {#if donors.length > 0}
@@ -65,6 +71,7 @@
 								src={donor.avatar}
 								name={donor.displayName}
 								premium={premiumUserIds.has(donor.userId ?? '')}
+								premiumLifetime={premiumLifetimeUserIds.has(donor.userId ?? '')}
 								size={donor.rank === 1 ? 80 : 60}
 								decorative
 							/>

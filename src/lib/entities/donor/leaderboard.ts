@@ -228,3 +228,19 @@ export function buildPublicListeningLeaderboard(
 export function formatRubAmount(amountRub: number): string {
 	return `${Math.round(amountRub).toLocaleString('ru-RU')} ₽`;
 }
+
+/** Splits active leaderboard participants into ordinary and lifetime premium subsets. */
+export function leaderboardPremiumIds(
+	summaries: ReadonlyMap<string, { active: boolean; isLifetime: boolean }>,
+	userIds: readonly string[]
+): { premiumUserIds: string[]; premiumLifetimeUserIds: string[] } {
+	const premiumUserIds: string[] = [];
+	const premiumLifetimeUserIds: string[] = [];
+	for (const id of userIds) {
+		const summary = summaries.get(id);
+		if (!summary?.active) continue;
+		premiumUserIds.push(id);
+		if (summary.isLifetime) premiumLifetimeUserIds.push(id);
+	}
+	return { premiumUserIds, premiumLifetimeUserIds };
+}

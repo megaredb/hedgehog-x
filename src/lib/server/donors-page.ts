@@ -10,7 +10,7 @@ import {
 	getStreakLeaderboard
 } from '$lib/server/subscriptions/reports';
 import { getSubscriptionSummaries } from '$lib/server/subscriptions/entitlement';
-import type { DonorPeriod, LeaderboardKind } from '$lib/entities/donor';
+import { leaderboardPremiumIds, type DonorPeriod, type LeaderboardKind } from '$lib/entities/donor';
 
 export const load = async ({ locals, url }: ServerLoadEvent) => {
 	const features = await loadFeatureSettings();
@@ -50,7 +50,7 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 		donor.userId && !donor.isAnonymous ? [donor.userId] : []
 	);
 	const summaries = await getSubscriptionSummaries(donorIds);
-	const premiumUserIds = donorIds.filter((id) => summaries.get(id)?.active);
+	const { premiumUserIds, premiumLifetimeUserIds } = leaderboardPremiumIds(summaries, donorIds);
 
 	return {
 		donorsPageEnabled: features.donorsPageEnabled,
@@ -59,6 +59,7 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 		kind,
 		leaderboard,
 		premiumUserIds,
+		premiumLifetimeUserIds,
 		leaderboardLimit,
 		myPrivacy: privacyRows[0] ?? null
 	};

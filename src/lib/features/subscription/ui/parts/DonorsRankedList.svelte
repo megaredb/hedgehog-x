@@ -6,17 +6,23 @@
 		type LeaderboardKind,
 		type PublicDonorEntry
 	} from '$lib/entities/donor';
-	import { Crown, Lock } from '@lucide/svelte';
+	import { Lock } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
 	import { donorSecondaryLine, formatListeningHours, formatStreakDays } from './donorsView';
 
 	interface Props {
 		donors: readonly PublicDonorEntry[];
 		premiumUserIds?: ReadonlySet<string>;
+		premiumLifetimeUserIds?: ReadonlySet<string>;
 		kind: LeaderboardKind;
 	}
 
-	let { donors, premiumUserIds = new Set(), kind }: Props = $props();
+	let {
+		donors,
+		premiumUserIds = new Set(),
+		premiumLifetimeUserIds = new Set(),
+		kind
+	}: Props = $props();
 </script>
 
 {#if donors.length > 0}
@@ -34,6 +40,7 @@
 							src={donor.avatar}
 							name={donor.displayName}
 							premium={premiumUserIds.has(donor.userId ?? '')}
+							premiumLifetime={premiumLifetimeUserIds.has(donor.userId ?? '')}
 							size={36}
 							decorative
 						/>
@@ -42,9 +49,6 @@
 								<p class="truncate text-sm font-semibold text-foreground">
 									{donor.displayName}
 								</p>
-								{#if donor.isLifetime}
-									<Crown class="h-3.5 w-3.5 shrink-0 text-warning-400" />
-								{/if}
 							</div>
 							<p class="text-[11px] text-muted-foreground">
 								{donorSecondaryLine(donor, kind)}

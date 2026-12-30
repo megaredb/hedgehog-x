@@ -745,9 +745,12 @@ manual_expires_at > now || telegram.active || discord.active)`.
   управление community-эфиром требуют активной подписки; кнопка создания
   показывается и без неё, но открывает баннер с CTA.
 - **Premium-аватар:** единый `UserAvatar` получает `premium` из `summary.active`
-  (а не из сырого `isLifetime` или `hasBroadcastAccess`): активный premium
-  показывает золотую рамку и бейдж `∞`, обычный — без них. Для блокированных
-  и отозванных подписок бейджа нет; списки получают флаги батчево через
+  (а не из сырого `isLifetime` или `hasBroadcastAccess`) и `premiumLifetime` из
+  `summary.active && summary.isLifetime`: lifetime — золотая рамка и бейдж `∞`,
+  обычный активный premium — зелёная рамка и корона. Для блокированных и
+  отозванных подписок бейджа нет. `DonorsPodium`/`DonorsRankedList` не рисуют
+  своих бейджей и получают `premiumUserIds`/`premiumLifetimeUserIds` из
+  `donors-page` (`leaderboardPremiumIds`); остальные списки — батчево через
   `getSubscriptionSummaries` / `getBroadcastSubscriptionFlags`.
 - **Истёкшая подписка:** `summary.expiredAt` содержит последнюю дату
   окончания; если записи уже нет, используется последняя дата из

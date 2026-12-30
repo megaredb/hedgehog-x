@@ -32,6 +32,7 @@
 
 	const podium = $derived(splitDonors(data.leaderboard.donors));
 	const premiumDonorIds = $derived(new Set(data.premiumUserIds));
+	const premiumLifetimeDonorIds = $derived(new Set(data.premiumLifetimeUserIds));
 
 	function leaderboardHref(kind: LeaderboardKind, period: DonorPeriod): string {
 		const query: string[] = [];
@@ -151,9 +152,19 @@
 			</EmptyHeader>
 		</Empty>
 	{:else}
-		<DonorsPodium donors={podium.topThree} premiumUserIds={premiumDonorIds} kind={data.kind} />
+		<DonorsPodium
+			donors={podium.topThree}
+			premiumUserIds={premiumDonorIds}
+			premiumLifetimeUserIds={premiumLifetimeDonorIds}
+			kind={data.kind}
+		/>
 
-		<DonorsRankedList donors={podium.rest} premiumUserIds={premiumDonorIds} kind={data.kind} />
+		<DonorsRankedList
+			donors={podium.rest}
+			premiumUserIds={premiumDonorIds}
+			premiumLifetimeUserIds={premiumLifetimeDonorIds}
+			kind={data.kind}
+		/>
 
 		{#if data.leaderboardLimit !== null && data.leaderboard.donors.length >= data.leaderboardLimit}
 			<p class="mt-4 text-center text-xs text-muted-foreground">

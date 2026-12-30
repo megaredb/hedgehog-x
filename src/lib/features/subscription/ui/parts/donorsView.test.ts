@@ -10,7 +10,7 @@ import {
 	podiumPedestalClass,
 	splitDonors
 } from './donorsView';
-import type { PublicDonorEntry } from '$lib/entities/donor';
+import { leaderboardPremiumIds, type PublicDonorEntry } from '$lib/entities/donor';
 
 describe('donationWord', () => {
 	it('uses Russian plural forms for donation counts', () => {
@@ -112,5 +112,27 @@ describe('leaderboard statistics formatting', () => {
 	it('shows the remaining metrics for the listening and streak tabs', () => {
 		assert.equal(donorSecondaryLine(entry, 'listening'), 'серия 3 дня · рекорд 10 дней');
 		assert.equal(donorSecondaryLine(entry, 'streaks'), '1 ч · рекорд 10 дней');
+	});
+});
+
+describe('leaderboard premium badges', () => {
+	it('separates active lifetime members from ordinary premium members', () => {
+		const summaries = new Map([
+			['lifetime', { active: true, isLifetime: true }],
+			['premium', { active: true, isLifetime: false }],
+			['expired', { active: false, isLifetime: false }],
+			['blockedLifetime', { active: false, isLifetime: true }]
+		]);
+
+		assert.deepEqual(
+			leaderboardPremiumIds(summaries, [
+				'lifetime',
+				'premium',
+				'expired',
+				'blockedLifetime',
+				'missing'
+			]),
+			{ premiumUserIds: ['lifetime', 'premium'], premiumLifetimeUserIds: ['lifetime'] }
+		);
 	});
 });
