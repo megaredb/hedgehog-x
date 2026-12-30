@@ -7,6 +7,7 @@
 		Radio,
 		Settings2,
 		Smartphone,
+		Trophy,
 		Users,
 		VolumeX,
 		Wallet
@@ -29,7 +30,8 @@
 		wallet: Wallet,
 		settings: Settings2,
 		'volume-x': VolumeX,
-		smartphone: Smartphone
+		smartphone: Smartphone,
+		trophy: Trophy
 	};
 
 	interface Props {

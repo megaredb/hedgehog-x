@@ -31,6 +31,10 @@ import {
 	reserveAnonymousListenQuota,
 	reserveListeningDailyCredit
 } from '$lib/server/analytics/listen-quota';
+import {
+	captureLeaderboardRankSnapshot,
+	notifyLeaderboardRankChanges
+} from '$lib/server/leaderboard-rank-notifications';
 import type { RequestHandler } from './$types';
 
 const log = createLogger('AnalyticsAPI');
@@ -227,6 +231,12 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 	if (sessionGroups.size > 0) {
 		const now = new Date();
 		const listenerKey = buildListenListenerKey({ userId, ip });
+		const leaderboardRanksBefore = userId
+			? await captureLeaderboardRankSnapshot(now).catch((error) => {
+					log.warn('Leaderboard rank snapshot failed', error);
+					return null;
+				})
+			: null;
 		const quotaRetryAfterSeconds = await db.transaction(async (tx) => {
 			if (!userId) {
 				const quota = await reserveAnonymousListenQuota(tx, {
@@ -423,6 +433,9 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 				{ error: 'Too many anonymous listen sessions', retryAfterSeconds: quotaRetryAfterSeconds },
 				{ status: 429, headers: { 'Retry-After': String(quotaRetryAfterSeconds) } }
 			);
+		}
+		if (leaderboardRanksBefore && recordedSeconds > 0) {
+			await notifyLeaderboardRankChanges(leaderboardRanksBefore, now);
 		}
 	}
 

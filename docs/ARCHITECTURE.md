@@ -556,10 +556,14 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   whitelist/blacklist таймкодов, выдача/корректировка срока/баланса/дата,
   отзыв/восстановление/блокировка/разблокировка, проверка источников,
   удаление доната. Мут/размут в host API — system-уведомление цели с причиной и
-  сроком. После изменений donation ledger (grant amount, admin adjust/delete,
-  TON scanner) сравниваются снимки донорского топа (с учётом leaderboard
-  limit); всем изменившим позицию/вошедшим/вышедшим отправляется system
-  уведомление (донорский helper в try/catch).
+  сроком. После изменений donation ledger (grant amount, admin adjust/delete, TON scanner)
+  и listening-статистики (`/api/analytics/listen`) сравниваются снимки верхней
+  десятки всех трёх публичных топов — донаторов, слушателей и серий. Уведомление
+  («вошли», «поднялись», «опустились», «вышли из топ-10») отправляется только
+  тем, чьё место изменилось и кто входит в первую десятку или только что её
+  покинул; для этого есть отдельный свитчер `leaderboardNotifications`
+  (независимый от `systemNotifications`, в push/TG идёт через обычный
+  `createNotificationCampaign`; снимок — `leaderboard-rank-notifications.ts`).
 - **Настройки.** `/settings` — двухколоночный Remanga-подобный layout: профиль
   (показывает id пользователя, не email) и меню разделов слева, активный
   `?section=audio|network|storage|sync|notifications` (старый `#sync` маппится в
@@ -567,8 +571,8 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   зависит от выбранного раздела (раньше flex-элемент с `mx-auto` сжимался по
   контенту). Гость видит CTA войти в уведомлениях;
   компонент `NotificationSettings` даёт переключатели push/quiet, Telegram/quiet,
-  новые главы, мои предложения, отдельно официальные/community трансляции и
-  платежи/системное с оптимистичным сохранением и обработкой permission.
+  новые главы, мои предложения, отдельно официальные/community трансляции,
+  изменения в топ-10 (донаты, прослушивание, серии) и платежи/системное с оптимистичным сохранением и обработкой permission.
   Для Telegram используется `TelegramIcon` из `ui/brand-icons` (тот же, что в
   кнопке входа). После
   успешной подписки браузер зависит от permission; `navigator.serviceWorker.ready`

@@ -16,6 +16,7 @@ const PREFERENCE_KEYS = [
 	'paymentNotifications',
 	'subscriptionExpiryNotifications',
 	'systemNotifications',
+	'leaderboardNotifications',
 	'proposalNotifications',
 	'broadcastOfficialNotifications',
 	'broadcastCommunityNotifications',

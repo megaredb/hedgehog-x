@@ -14,6 +14,7 @@ describe('notification preferences in the shared preferences sync', () => {
 			'paymentNotifications',
 			'subscriptionExpiryNotifications',
 			'systemNotifications',
+			'leaderboardNotifications',
 			'proposalNotifications',
 			'broadcastOfficialNotifications',
 			'broadcastCommunityNotifications',
@@ -27,6 +28,7 @@ describe('notification preferences in the shared preferences sync', () => {
 			chapterNotifications: false,
 			paymentNotifications: true,
 			systemNotifications: false,
+			leaderboardNotifications: false,
 			proposalNotifications: true,
 			broadcastOfficialNotifications: false,
 			broadcastCommunityNotifications: false,
@@ -40,6 +42,7 @@ describe('notification preferences in the shared preferences sync', () => {
 		assert.equal('pushNotifications' in normalized, false);
 		assert.equal('pushQuiet' in normalized, false);
 		assert.equal(normalized.chapterNotifications, false);
+		assert.equal(normalized.leaderboardNotifications, false);
 		assert.equal(normalized.telegramQuiet, true);
 	});
 

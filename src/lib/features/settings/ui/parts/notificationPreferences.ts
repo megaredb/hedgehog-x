@@ -9,6 +9,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
 	paymentNotifications: true,
 	subscriptionExpiryNotifications: true,
 	systemNotifications: true,
+	leaderboardNotifications: true,
 	proposalNotifications: true,
 	broadcastOfficialNotifications: true,
 	broadcastCommunityNotifications: true,
@@ -112,7 +113,8 @@ export type NotificationToggleIcon =
 	| 'wallet'
 	| 'settings'
 	| 'volume-x'
-	| 'smartphone';
+	| 'smartphone'
+	| 'trophy';
 
 export interface NotificationToggleDescriptor {
 	key: NotificationPreferenceFieldKey;
@@ -176,6 +178,16 @@ export const NOTIFICATION_PREFERENCE_GROUPS = [
 				ariaLabel: 'Уведомления о трансляциях сообщества',
 				icon: 'users',
 				tone: 'violet'
+			},
+			{
+				key: 'leaderboardNotifications',
+				id: 'settings-leaderboard-notifications',
+				label: 'Изменения в топах',
+				description:
+					'Когда вы входите в первую десятку, меняете в ней место или покидаете её в публичных топах.',
+				ariaLabel: 'Уведомления об изменении места в топах',
+				icon: 'trophy',
+				tone: 'primary'
 			}
 		]
 	},

@@ -27,6 +27,7 @@ export interface NotificationPreferences {
 	paymentNotifications: boolean;
 	subscriptionExpiryNotifications: boolean;
 	systemNotifications: boolean;
+	leaderboardNotifications: boolean;
 	proposalNotifications: boolean;
 	broadcastOfficialNotifications: boolean;
 	broadcastCommunityNotifications: boolean;

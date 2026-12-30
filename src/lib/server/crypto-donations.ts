@@ -6,9 +6,9 @@ import { loadSitePage } from '$lib/server/site-content';
 import { normalizeTonAddress } from '$lib/server/ton-address';
 import { createLogger } from '$lib/shared/lib/logger';
 import {
-	captureDonorRankSnapshot,
-	notifyDonorRankChanges
-} from '$lib/server/donor-rank-notifications';
+	captureLeaderboardRankSnapshot,
+	notifyLeaderboardRankChanges
+} from '$lib/server/leaderboard-rank-notifications';
 
 const log = createLogger('CryptoDonations');
 const TONCENTER_URL = process.env.TONCENTER_API_URL ?? 'https://toncenter.com/api/v3';
@@ -151,7 +151,7 @@ export async function scanTonDonations(): Promise<CryptoDonationScanResult> {
 		return { scannedAddresses: addresses.size, created: 0 };
 	}
 
-	const donorRanksBefore = await captureDonorRankSnapshot();
+	const donorRanksBefore = await captureLeaderboardRankSnapshot();
 	let created = 0;
 	for (const item of candidates) {
 		const amountRub = Math.floor((item.valueNano / 1_000_000_000) * rate);
@@ -181,7 +181,7 @@ export async function scanTonDonations(): Promise<CryptoDonationScanResult> {
 	}
 	if (created > 0) {
 		log.info(`Credited ${created} crypto donation(s)`);
-		await notifyDonorRankChanges(donorRanksBefore);
+		await notifyLeaderboardRankChanges(donorRanksBefore);
 	}
 	return { scannedAddresses: addresses.size, created };
 }

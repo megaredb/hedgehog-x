@@ -116,6 +116,8 @@ export interface NotificationCampaignInput {
 	imageUrl: string | null;
 	dedupeKey: string;
 	recipientIds?: string[];
+	/** Optional explicit preference gate instead of the default mapping for the kind. */
+	preferenceField?: 'leaderboardNotifications';
 }
 
 export interface NotificationExampleResult {
@@ -131,6 +133,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
 	paymentNotifications: true,
 	subscriptionExpiryNotifications: true,
 	systemNotifications: true,
+	leaderboardNotifications: true,
 	proposalNotifications: true,
 	broadcastOfficialNotifications: true,
 	broadcastCommunityNotifications: true,
@@ -196,6 +199,7 @@ export async function getNotificationPreferences(userId: string): Promise<Notifi
 			paymentNotifications: userPreferences.paymentNotifications,
 			subscriptionExpiryNotifications: userPreferences.subscriptionExpiryNotifications,
 			systemNotifications: userPreferences.systemNotifications,
+			leaderboardNotifications: userPreferences.leaderboardNotifications,
 			proposalNotifications: userPreferences.proposalNotifications,
 			broadcastOfficialNotifications: userPreferences.broadcastOfficialNotifications,
 			broadcastCommunityNotifications: userPreferences.broadcastCommunityNotifications,
@@ -641,7 +645,13 @@ export async function notifyNewChaptersInVolume(volumeId: string): Promise<numbe
 	return notifyNewChapters(rows.map((row) => row.id));
 }
 
-function notificationPreferenceCondition(kind: string): SQL | undefined {
+function notificationPreferenceCondition(
+	kind: string,
+	preferenceField?: NotificationCampaignInput['preferenceField']
+): SQL | undefined {
+	if (preferenceField === 'leaderboardNotifications') {
+		return or(isNull(userPreferences.userId), eq(userPreferences.leaderboardNotifications, true));
+	}
 	switch (kind) {
 		case 'payment':
 			return or(isNull(userPreferences.userId), eq(userPreferences.paymentNotifications, true));
@@ -671,7 +681,7 @@ export async function createNotificationCampaign(
 ): Promise<number> {
 	const requestedIds = input.recipientIds ? [...new Set(input.recipientIds.filter(Boolean))] : null;
 	if (requestedIds && requestedIds.length === 0) return 0;
-	const prefAllowed = notificationPreferenceCondition(input.kind);
+	const prefAllowed = notificationPreferenceCondition(input.kind, input.preferenceField);
 	const recipients = await db
 		.select({ id: user.id })
 		.from(user)
@@ -917,6 +927,30 @@ export async function sendSystemNotificationToUser(input: {
 		});
 	} catch (error) {
 		log.warn('Admin action system notification failed', error);
+		return 0;
+	}
+}
+
+export async function sendLeaderboardNotificationToUser(input: {
+	userId: string;
+	title: string;
+	body?: string | null;
+	href?: string | null;
+	dedupeKey?: string;
+}): Promise<number> {
+	try {
+		return await createNotificationCampaign({
+			kind: 'system',
+			title: input.title.slice(0, 255),
+			body: (input.body ?? null)?.slice(0, 2000) ?? null,
+			href: input.href ?? '/donors',
+			imageUrl: null,
+			dedupeKey: input.dedupeKey ?? 'leaderboard-rank:' + randomUUID(),
+			recipientIds: [input.userId],
+			preferenceField: 'leaderboardNotifications'
+		});
+	} catch (error) {
+		log.warn('Leaderboard notification failed', error);
 		return 0;
 	}
 }

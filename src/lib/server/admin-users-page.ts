@@ -47,9 +47,9 @@ import { runSetTimecodeAccessAction } from '$lib/server/admin-timecode-action';
 import { getPresenceSummary, getRegisteredPresence } from '$lib/server/presence';
 import { sendSystemNotificationToUser } from '$lib/server/notifications';
 import {
-	captureDonorRankSnapshot,
-	notifyDonorRankChanges
-} from '$lib/server/donor-rank-notifications';
+	captureLeaderboardRankSnapshot,
+	notifyLeaderboardRankChanges
+} from '$lib/server/leaderboard-rank-notifications';
 
 const ROLES = ['admin', 'author', 'user'] as const;
 const SORTS = ['newest', 'oldest', 'name', 'role'] as const;
@@ -659,7 +659,7 @@ export const actions: Actions = {
 		const amountRub = mode === 'amount' ? Number(form.get('amountRub') ?? 0) : null;
 
 		try {
-			const donorRanksBefore = await captureDonorRankSnapshot();
+			const donorRanksBefore = await captureLeaderboardRankSnapshot();
 			const result = await grantManual({
 				userId,
 				adminUserId: admin.id,
@@ -679,7 +679,7 @@ export const actions: Actions = {
 				body: message,
 				href: '/subscription'
 			});
-			await notifyDonorRankChanges(donorRanksBefore);
+			await notifyLeaderboardRankChanges(donorRanksBefore);
 			return { success: true, message, userId };
 		} catch (error) {
 			if (error instanceof SubscriptionError) return fail(400, { error: error.message, userId });
@@ -768,7 +768,7 @@ export const actions: Actions = {
 		const note = String(form.get('note') ?? '').trim() || null;
 
 		try {
-			const donorRanksBefore = await captureDonorRankSnapshot();
+			const donorRanksBefore = await captureLeaderboardRankSnapshot();
 			const res = await adjustUserDonations({
 				userId,
 				deltaRub,
@@ -783,7 +783,7 @@ export const actions: Actions = {
 				body: message,
 				href: '/subscription'
 			});
-			await notifyDonorRankChanges(donorRanksBefore);
+			await notifyLeaderboardRankChanges(donorRanksBefore);
 			return { success: true, message, userId };
 		} catch (error) {
 			if (error instanceof SubscriptionError) return fail(400, { error: error.message, userId });
@@ -800,7 +800,7 @@ export const actions: Actions = {
 		if (!(await assertUserExists(userId))) return fail(404, { error: 'Пользователь не найден' });
 
 		try {
-			const donorRanksBefore = await captureDonorRankSnapshot();
+			const donorRanksBefore = await captureLeaderboardRankSnapshot();
 			const res = await deleteUserDonation({
 				donationId,
 				userId,
@@ -814,7 +814,7 @@ export const actions: Actions = {
 				body: message,
 				href: '/subscription'
 			});
-			await notifyDonorRankChanges(donorRanksBefore);
+			await notifyLeaderboardRankChanges(donorRanksBefore);
 			return { success: true, message, userId };
 		} catch (error) {
 			if (error instanceof SubscriptionError) return fail(400, { error: error.message, userId });

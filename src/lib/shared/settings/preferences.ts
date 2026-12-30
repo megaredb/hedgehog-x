@@ -13,6 +13,7 @@ export const NOTIFICATION_PREFERENCE_FIELD_KEYS = [
 	'paymentNotifications',
 	'subscriptionExpiryNotifications',
 	'systemNotifications',
+	'leaderboardNotifications',
 	'proposalNotifications',
 	'broadcastOfficialNotifications',
 	'broadcastCommunityNotifications',
@@ -64,6 +65,7 @@ export interface UserPreferencesPatch {
 	paymentNotifications?: boolean;
 	subscriptionExpiryNotifications?: boolean;
 	systemNotifications?: boolean;
+	leaderboardNotifications?: boolean;
 	proposalNotifications?: boolean;
 	broadcastOfficialNotifications?: boolean;
 	broadcastCommunityNotifications?: boolean;
@@ -88,6 +90,7 @@ export interface UserPreferencesRecord {
 	paymentNotifications: boolean | null;
 	subscriptionExpiryNotifications: boolean | null;
 	systemNotifications: boolean | null;
+	leaderboardNotifications: boolean | null;
 	proposalNotifications: boolean | null;
 	broadcastOfficialNotifications: boolean | null;
 	broadcastCommunityNotifications: boolean | null;
