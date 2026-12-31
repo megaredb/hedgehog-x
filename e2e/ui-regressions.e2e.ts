@@ -43,31 +43,32 @@ test.describe('UI regressions из объединённого ревью', () =>
 			await expect(page).toHaveURL(/[?&]scope=official(?:&|$)/);
 		});
 
-		test('/books/overlord: Сетка/Список >=44px и сообщают состояние', async ({ page }) => {
+		test('/books/overlord: кнопка вида сразу меняет Сетка ↔ Список без drawer', async ({
+			page
+		}) => {
 			await page.goto('/books/overlord', { waitUntil: 'domcontentloaded' });
-			const switcher = page.getByRole('button', { name: 'Вид отображения томов' });
+			const switcher = page.getByRole('button', { name: /Вид отображения томов/ });
 			await expect(switcher).toBeVisible({ timeout: 15000 });
+			await expect(switcher).toHaveAccessibleName(/Переключить на «Список»/);
+			await expect(page.locator('[data-view-mode-toggle]')).toHaveCount(1);
+			await expect(page.getByRole('group', { name: 'Вид отображения томов' })).toHaveCount(0);
 			const switchBox = await switcher.boundingBox();
 			expect(switchBox?.width).toBeGreaterThanOrEqual(44);
 			expect(switchBox?.height).toBeGreaterThanOrEqual(44);
+
 			await switcher.click();
-			const group = page.getByRole('group', { name: 'Вид отображения томов' });
-			await expect(group).toBeVisible();
-			const grid = group.getByRole('button', { name: 'Сетка', exact: true });
-			const list = group.getByRole('button', { name: 'Список', exact: true });
-			await expect(grid).toHaveAttribute('aria-pressed', 'true');
-			await expect(list).toHaveAttribute('aria-pressed', 'false');
-			const gridBox = await grid.boundingBox();
-			const listBox = await list.boundingBox();
-			expect(gridBox?.height).toBeGreaterThanOrEqual(44);
-			expect(listBox?.height).toBeGreaterThanOrEqual(44);
-			await list.click();
-			await expect(switcher).toContainText('Список');
+			await expect(page.getByRole('dialog')).toHaveCount(0);
+			await expect(switcher).toHaveAccessibleName(/Переключить на «Сетка»/);
+			await expect
+				.poll(() => page.evaluate(() => localStorage.getItem('hedgehog:volumes-view')))
+				.toBe('list');
+			await expect(page.locator('#volumes')).toHaveClass(/flex-col/);
+
 			await switcher.click();
-			await expect(page.getByRole('button', { name: 'Список', exact: true })).toHaveAttribute(
-				'aria-pressed',
-				'true'
-			);
+			await expect(switcher).toHaveAccessibleName(/Переключить на «Список»/);
+			await expect
+				.poll(() => page.evaluate(() => localStorage.getItem('hedgehog:volumes-view')))
+				.toBe('grid');
 		});
 	});
 

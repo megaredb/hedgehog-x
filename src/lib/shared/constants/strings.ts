@@ -113,6 +113,7 @@ export const strings = {
 		viewGridAria: 'Сетка',
 		viewModeAria: 'Вид отображения томов',
 		viewListAria: 'Список',
+		viewSwitchTo: (label: string) => `Переключить на «${label}»`,
 		volumesEmptyOrLoading: 'Тома не найдены или загружаются…',
 		coverAlt: (title: string) => `Обложка ${title}`,
 		coverAltChapterFallback: 'Обложка главы',

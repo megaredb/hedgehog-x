@@ -3,6 +3,7 @@
 	import { BottomDrawer } from '$lib/shared/ui/drawer';
 	import { subscribeCompactViewport } from '$lib/shared/lib/device';
 	import { cn } from '$lib/shared/lib/cn';
+	import { strings } from '$lib/shared/constants';
 	import type { ViewModeSwitchItem } from './view-mode-switch.types';
 
 	interface Props {
@@ -24,6 +25,14 @@
 	let compact = $state(false);
 	let mobileOpen = $state(false);
 	const activeItem = $derived(items.find((item) => item.value === value) ?? items[0]);
+	const binaryNext = $derived(
+		items.length === 2 ? (items.find((item) => item.value !== activeItem?.value) ?? null) : null
+	);
+	const binaryAriaLabel = $derived(
+		binaryNext
+			? `${ariaLabel ?? activeItem?.label ?? ''}: ${strings.books.viewSwitchTo(binaryNext.label)}`
+			: ''
+	);
 
 	$effect(() => {
 		if (typeof window === 'undefined') return;
@@ -42,48 +51,67 @@
 
 {#if compact}
 	<div data-slot="view-mode-switch" class={cn('inline-flex items-center', className)}>
-		<button
-			type="button"
-			aria-label={ariaLabel ?? activeItem?.label ?? ''}
-			aria-haspopup="dialog"
-			aria-expanded={mobileOpen}
-			class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-background text-sm font-medium transition hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-			onclick={() => (mobileOpen = true)}
-		>
-			{#if activeItem?.icon}
-				{@const ActiveIcon = activeItem.icon}
-				<ActiveIcon class="size-4 shrink-0" aria-hidden="true" />
-			{/if}
-			<span class="sr-only">{activeItem?.label ?? ''}</span>
-		</button>
+		{#if binaryNext}
+			<button
+				type="button"
+				data-view-mode-toggle
+				aria-label={binaryAriaLabel}
+				title={strings.books.viewSwitchTo(binaryNext.label)}
+				class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-background text-sm font-medium transition hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+				onclick={() => choose(binaryNext.value)}
+			>
+				{#if activeItem?.icon}
+					{@const ActiveIcon = activeItem.icon}
+					<ActiveIcon class="size-4 shrink-0" aria-hidden="true" />
+				{/if}
+				<span class="sr-only">{activeItem?.label ?? ''}</span>
+			</button>
+		{:else}
+			<button
+				type="button"
+				aria-label={ariaLabel ?? activeItem?.label ?? ''}
+				aria-haspopup="dialog"
+				aria-expanded={mobileOpen}
+				class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-background text-sm font-medium transition hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+				onclick={() => (mobileOpen = true)}
+			>
+				{#if activeItem?.icon}
+					{@const ActiveIcon = activeItem.icon}
+					<ActiveIcon class="size-4 shrink-0" aria-hidden="true" />
+				{/if}
+				<span class="sr-only">{activeItem?.label ?? ''}</span>
+			</button>
+		{/if}
 	</div>
 
-	<BottomDrawer
-		open={mobileOpen}
-		title={ariaLabel ?? items[0]?.label ?? ''}
-		onCloseRequest={() => (mobileOpen = false)}
-		onResizeClose={() => (mobileOpen = false)}
-	>
-		<div class="grid gap-1.5" role="group" aria-label={ariaLabel}>
-			{#each items as item (item.value)}
-				{@const Icon = item.icon}
-				{@const active = value === item.value}
-				<button
-					type="button"
-					aria-pressed={active}
-					class={cn(
-						'flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm font-medium transition',
-						active ? 'bg-primary/10 text-primary' : 'text-foreground hover:bg-muted/60'
-					)}
-					onclick={() => choose(item.value)}
-				>
-					{#if Icon}<Icon class="size-4 shrink-0" aria-hidden="true" />{/if}
-					<span class="min-w-0 flex-1">{item.label}</span>
-					{#if active}<Check class="size-4 shrink-0" aria-hidden="true" />{/if}
-				</button>
-			{/each}
-		</div>
-	</BottomDrawer>
+	{#if !binaryNext}
+		<BottomDrawer
+			open={mobileOpen}
+			title={ariaLabel ?? items[0]?.label ?? ''}
+			onCloseRequest={() => (mobileOpen = false)}
+			onResizeClose={() => (mobileOpen = false)}
+		>
+			<div class="grid gap-1.5" role="group" aria-label={ariaLabel}>
+				{#each items as item (item.value)}
+					{@const Icon = item.icon}
+					{@const active = value === item.value}
+					<button
+						type="button"
+						aria-pressed={active}
+						class={cn(
+							'flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm font-medium transition',
+							active ? 'bg-primary/10 text-primary' : 'text-foreground hover:bg-muted/60'
+						)}
+						onclick={() => choose(item.value)}
+					>
+						{#if Icon}<Icon class="size-4 shrink-0" aria-hidden="true" />{/if}
+						<span class="min-w-0 flex-1">{item.label}</span>
+						{#if active}<Check class="size-4 shrink-0" aria-hidden="true" />{/if}
+					</button>
+				{/each}
+			</div>
+		</BottomDrawer>
+	{/if}
 {:else}
 	<div
 		data-slot="view-mode-switch"

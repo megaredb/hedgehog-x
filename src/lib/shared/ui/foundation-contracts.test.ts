@@ -373,6 +373,12 @@ describe('UI foundation contracts', () => {
 		assert.match(dropdownTriggerSource, /data-\[state=open\]:bg-primary/);
 	});
 
+	it('collapses two view modes into one instant toggle button on compact screens', () => {
+		assert.match(viewModeSwitchSource, /items\.length === 2/);
+		assert.match(viewModeSwitchSource, /data-view-mode-toggle/);
+		assert.match(viewModeSwitchSource, /\{#if !binaryNext\}/);
+	});
+
 	it('uses shared ViewModeSwitch for view modes and Switch for the unused-only filter', () => {
 		assert.match(viewModeSwitchSource, /aria-pressed=\{active\}/);
 		assert.match(viewModeSwitchSource, /max-sm:h-11 max-sm:w-11/);
