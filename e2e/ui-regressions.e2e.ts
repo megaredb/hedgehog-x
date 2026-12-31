@@ -15,6 +15,23 @@ test.describe('UI regressions из объединённого ревью', () =>
 		expect(errors).toEqual([]);
 	});
 
+	test('/books/overlord (десктоп): два вида — одна кнопка, без группы из двух кнопок', async ({
+		page
+	}) => {
+		await page.goto('/books/overlord', { waitUntil: 'domcontentloaded' });
+		const switcher = page.getByRole('button', { name: /Вид отображения томов/ });
+		await expect(switcher).toBeVisible({ timeout: 15000 });
+		await expect(switcher).toHaveAccessibleName(/Переключить на «Список»/);
+		await expect(page.locator('[data-view-mode-toggle]')).toHaveCount(1);
+		await expect(page.getByRole('group', { name: 'Вид отображения томов' })).toHaveCount(0);
+
+		await switcher.click();
+		await expect(switcher).toHaveAccessibleName(/Переключить на «Сетка»/);
+		await expect
+			.poll(() => page.evaluate(() => localStorage.getItem('hedgehog:volumes-view')))
+			.toBe('list');
+	});
+
 	test.describe('мобильная ширина 390', () => {
 		test.use({ viewport: { width: 390, height: 844 } });
 

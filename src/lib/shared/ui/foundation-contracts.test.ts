@@ -373,10 +373,15 @@ describe('UI foundation contracts', () => {
 		assert.match(dropdownTriggerSource, /data-\[state=open\]:bg-primary/);
 	});
 
-	it('collapses two view modes into one instant toggle button on compact screens', () => {
+	it('renders one instant toggle button for exactly two view modes on every screen', () => {
 		assert.match(viewModeSwitchSource, /items\.length === 2/);
 		assert.match(viewModeSwitchSource, /data-view-mode-toggle/);
-		assert.match(viewModeSwitchSource, /\{#if !binaryNext\}/);
+		const binary = viewModeSwitchSource.slice(
+			viewModeSwitchSource.indexOf('{#if binaryNext}'),
+			viewModeSwitchSource.indexOf('{:else if compact}')
+		);
+		assert.match(binary, /aria-label=\{binaryAriaLabel\}/);
+		assert.doesNotMatch(binary, /aria-haspopup|BottomDrawer/);
 	});
 
 	it('uses shared ViewModeSwitch for view modes and Switch for the unused-only filter', () => {
